@@ -1,0 +1,21 @@
+{
+  "name": "toreca-market",
+  "private": true,
+  "description": "PSA 评级卡行情与上新/降价提醒（自用）",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "db:migrate": "bash scripts/migrate.sh",
+    "db:seed": "bash scripts/seed.sh",
+    "db:backup": "bash scripts/backup.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.0"
+  }
+}

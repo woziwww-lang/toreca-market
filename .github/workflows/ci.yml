@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # 还没有 lockfile；第一次在本地 pnpm install 并提交 pnpm-lock.yaml 后改成 --frozen-lockfile
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: toreca
+          POSTGRES_PASSWORD: toreca
+          POSTGRES_DB: toreca
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U toreca"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://toreca:toreca@localhost:5432/toreca
+    steps:
+      - uses: actions/checkout@v4
+      # 迁移和种子都要能重复执行
+      - run: bash scripts/migrate.sh && bash scripts/migrate.sh
+      - run: bash scripts/seed.sh && bash scripts/seed.sh
+      - run: psql "$DATABASE_URL" -c "refresh materialized view concurrently sku_stats"

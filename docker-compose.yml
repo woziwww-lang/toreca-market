@@ -1,0 +1,20 @@
+# 本地开发用。生产也是同一台 VPS 上的 Docker Compose，数据库端口不对公网开放。
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: toreca
+      POSTGRES_PASSWORD: toreca
+      POSTGRES_DB: toreca
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U toreca"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

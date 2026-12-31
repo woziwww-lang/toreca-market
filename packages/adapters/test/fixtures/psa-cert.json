@@ -1,0 +1,16 @@
+{
+  "_note": "示例结构，按 PSA 文档整理，不是真实响应。拿到第一个真实响应后替换并校正 parsePsaCert。",
+  "PSACert": {
+    "CertNumber": "162214783",
+    "Year": "2025",
+    "Brand": "LYCEE OVERTURE NEXTON 4.0",
+    "Category": "TCG CARDS",
+    "CardNumber": "6408",
+    "Subject": "SCARLET IKARUGA WISTARIA",
+    "Variety": "NEX-SP SIGNATURE",
+    "GradeDescription": "GEM MT 10",
+    "CardGrade": "GEM MT 10",
+    "TotalPopulation": 42,
+    "PopulationHigher": 0
+  }
+}

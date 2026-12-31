@@ -1,0 +1,38 @@
+# 推进清单
+
+完整计划见 [二手卡牌行情平台 落地推进计划](https://claude.ai/artifact/4gRGCytZddMYC45eYNSKUK)。14 周：2027-01-04 至 2027-04-11。
+
+## 阶段 0 · 准备（第 1 周）
+
+- [ ] 申请 eBay 生产环境 keyset（顺带提交 Marketplace Insights 申请）和 PSA API token
+- [ ] 对照官方卡表校对 `db/seed/0001_cards.sql`，补齐约 100 张卡，校对完把 `verified` 改为 true
+- [ ] 试用オークファン，核对这几张卡的成交覆盖和价格，决定是否订阅
+- [ ] 查遊々亭、駿河屋、カードラッシュ 有没有 PSA リセ 4.0 在售；发合作咨询
+- [x] 搭 monorepo、数据库 schema、CI、备份脚本
+- [ ] 本地 `pnpm install` 并提交 `pnpm-lock.yaml`，CI 改用 `--frozen-lockfile`
+- [ ] 开 R2 bucket，配置每晚备份的定时任务
+
+## 阶段 1 · 自用 MVP（第 2–6 周）
+
+- [ ] 第 2 周：公共层（调度、限速、快照）和 PSA、eBay（仅展示）adapter
+  - [x] `@toreca/adapters`：`SourceAdapter` 接口、令牌桶、日配额、robots 判定
+  - [x] PSA 证书客户端（字段名待用真实响应校正）
+  - [x] eBay Browse 客户端（仅展示类型、6 小时过滤）
+  - [ ] worker：pg-boss 调度、R2 快照、写库
+- [ ] 第 3 周：手动成交录入和 CSV 导入；遊々亭 与卡店 adapter
+- [ ] 第 4 周：只读扩展（先做メルカリ）；规则解析、LLM 抽取和 500 条标注评测集、证书核验、审核队列
+  - [x] `@toreca/core`：标题解析、自动入库规则、易混淆用例测试
+- [ ] 第 5 周：オークファン 成交回填；price_point 和 sku_stats
+- [ ] 第 6 周：搜索、卡片行情页、Web Push 提醒；第一次抽检
+
+## 阶段 2 · 看板（第 7–10 周）
+
+- [ ] 第 7 周：经验贝叶斯参考价，开始记录误差（`estimate_log`）
+  - [x] `@toreca/core`：MAD 异常值、组先验拟合、收缩估计
+- [ ] 第 8 周：素卡与 PSA10 价差、收藏估值
+- [ ] 第 9 周：核对ヤフオク 的ガイドライン，允许的话扩展支持ヤフオク（自用）
+- [ ] 第 10 周：视觉读 PSA 标签、匹配重排、易混淆用例回归测试
+
+## 缓冲（第 11–12 周）与阶段 3 · 开放准备（第 13–14 周）
+
+见计划第 11 节。
