@@ -4,3 +4,8 @@ packages:
 
 # 新版本发布满 1 天（1440 分钟）才允许装：被投毒的包通常几小时内就会被发现下架
 minimumReleaseAge: 1440
+
+# 依赖包的安装脚本一律不执行（pnpm 10 的默认行为）；这两个不跑脚本也能用，列出来免得每次提示
+ignoredBuiltDependencies:
+  - "@parcel/watcher"
+  - "@swc/core"

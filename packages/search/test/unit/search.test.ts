@@ -1,17 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  buildWebQueries,
-  classifyUrl,
-  createHandler,
-  extractPrice,
-  normalizeQuery,
-  parseGrade,
-  parseSites,
-  safeEqual,
-  tokenize,
-} from '../../api/search.ts';
-import type { Db, Deps } from '../../api/search.ts';
+import { buildWebQueries, classifyUrl, extractPrice, normalizeQuery, parseGrade, parseSites, searchCards, searchWeb, tokenize } from '../../src/index.ts';
+import type { Db } from '../../src/index.ts';
 
 test('关键词：全角转半角、压缩空白', () => {
   assert.equal(normalizeQuery('  斑鳩　ＳＰ   ＰＳＡ１０ '), '斑鳩 SP PSA10');
@@ -55,14 +45,7 @@ test('查询：一个全网 + 每个站点一个', () => {
   assert.deepEqual(parseSites('a.com, a.com,bad site,b.jp'), ['a.com', 'b.jp']);
 });
 
-test('口令比较', () => {
-  assert.equal(safeEqual('abc', 'abc'), true);
-  assert.equal(safeEqual('abc', 'abd'), false);
-  assert.equal(safeEqual('abc', 'abcd'), false);
-  assert.equal(safeEqual('', 'x'), false);
-});
-
-// ---------- 处理请求 ----------
+// ---------- 卡库与 Brave ----------
 
 function fakeDb(opts: { budgetOk?: boolean; used?: number } = {}) {
   const calls: Array<{ sql: string; params: unknown[] }> = [];
@@ -101,35 +84,17 @@ function braveFetch(byQuery: Record<string, Array<{ title: string; url: string; 
   }) as typeof fetch;
 }
 
-function deps(over: Partial<Deps> & { db?: Db | null } = {}): Deps {
-  const db = over.db === undefined ? fakeDb().db : over.db;
-  return {
-    env: { ACCESS_TOKEN: 'secret', BRAVE_API_KEY: 'k', ...over.env },
-    fetch: over.fetch ?? braveFetch({}),
-    getDb: over.getDb ?? (async () => db),
-  };
-}
+const env = { BRAVE_API_KEY: 'k' };
 
-const req = (q: string, token = 'secret', method = 'GET') =>
-  new Request(`https://example.test/api/search?q=${encodeURIComponent(q)}`, {
-    method,
-    headers: token ? { 'x-access-token': token } : {},
-  });
-
-test('没设置 ACCESS_TOKEN 时一律拒绝', async () => {
-  const res = await createHandler(deps({ env: { ACCESS_TOKEN: undefined } }))(req('斑鳩'));
-  assert.equal(res.status, 503);
+test('卡库：评级词不进匹配词；PSA 10 规格被标出', async () => {
+  const { db, calls } = fakeDb();
+  const res = await searchCards(db, '斑鳩 SP PSA10');
+  assert.deepEqual(calls.find((c) => c.sql.includes('from card c'))?.params, [['斑鳩', 'SP']]);
+  assert.equal(res.cards[0]?.card_no, 'LO-6408-S');
+  assert.deepEqual(res.cards[0]?.skus.map((s) => s.wanted), [true, false]);
 });
 
-test('口令不对 401，关键词太短 400，非 GET 405', async () => {
-  const h = createHandler(deps());
-  assert.equal((await h(req('斑鳩', 'wrong'))).status, 401);
-  assert.equal((await h(req('斑鳩', ''))).status, 401);
-  assert.equal((await h(req('斑'))).status, 400);
-  assert.equal((await h(req('斑鳩', 'secret', 'POST'))).status, 405);
-});
-
-test('卡库 + 网页：分组、去重、丢 magi、单个查询失败不影响其他', async () => {
+test('网页：分组、去重、丢 magi、单个查询失败不影响其他；先记额度再查', async () => {
   const seen: URL[] = [];
   const fetchFn = braveFetch(
     {
@@ -146,71 +111,28 @@ test('卡库 + 网页：分组、去重、丢 magi、单个查询失败不影响
     seen,
   );
   const { db, calls } = fakeDb();
-  const res = await createHandler(deps({ fetch: fetchFn, db }))(req('斑鳩　SP PSA10'));
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get('cache-control'), 'no-store');
-  const body = (await res.json()) as any;
-
-  assert.equal(body.query, '斑鳩 SP PSA10');
-  assert.deepEqual(body.grade, { grader: 'PSA', grade: 10 });
-
-  // 卡库：评级词不进匹配词；PSA 10 规格被标出
-  const cardCall = calls.find((c) => c.sql.includes('from card c'));
-  assert.deepEqual(cardCall?.params, [['斑鳩', 'SP']]);
-  assert.equal(body.cards.status, 'ok');
-  assert.equal(body.cards.cards[0].card_no, 'LO-6408-S');
-  assert.deepEqual(body.cards.cards[0].skus.map((s: any) => s.wanted), [true, false]);
-
-  // 网页：先记 3 次额度，再发 3 个查询；ヤフオク 那个 429
-  const reserve = calls.find((c) => c.sql.includes('insert into api_usage'));
-  assert.deepEqual(reserve?.params, [3, 950]);
+  const web = await searchWeb({ env, fetch: fetchFn }, db, '斑鳩 SP PSA10');
+  assert.deepEqual(calls.find((c) => c.sql.includes('insert into api_usage'))?.params, [3, 950]);
   assert.equal(seen.length, 3);
-  assert.ok(seen.every((u) => u.searchParams.get('country') === 'JP'));
-  assert.equal(body.web.status, 'ok');
-  assert.equal(body.web.errors.length, 1);
-  assert.deepEqual(body.web.groups.map((g: any) => [g.id, g.items.length]), [['mercari', 2], ['yuyutei', 1]]);
-  assert.equal(body.web.groups[0].items[0].price_jpy, 98000);
-  assert.equal(body.web.groups[0].items[1].price_jpy, 35000);
-  assert.ok(!JSON.stringify(body).includes('magi.camp'));
-  assert.deepEqual(body.web.usage, { used: 3, limit: 950 });
+  assert.equal(web.status, 'ok');
+  if (!('groups' in web)) return assert.fail('no groups');
+  assert.equal(web.errors.length, 1);
+  assert.deepEqual(web.groups.map((g) => [g.id, g.items.length]), [['mercari', 2], ['yuyutei', 1]]);
+  assert.deepEqual(web.groups[0]?.items.map((i) => i.price_jpy), [98000, 35000]);
+  assert.ok(!JSON.stringify(web).includes('magi.camp'));
+  assert.deepEqual(web.usage, { used: 3, limit: 950 });
 });
 
-test('额度用完就不查 Brave', async () => {
+test('额度用完、没有 key、没有数据库时都不查 Brave', async () => {
   const seen: URL[] = [];
-  const { db } = fakeDb({ budgetOk: false });
-  const res = await createHandler(deps({ db, fetch: braveFetch({}, seen) }))(req('斑鳩 SP'));
-  const body = (await res.json()) as any;
-  assert.equal(body.web.status, 'skipped');
-  assert.match(body.web.reason, /额度/);
+  const f = braveFetch({}, seen);
+  assert.equal((await searchWeb({ env, fetch: f }, fakeDb({ budgetOk: false }).db, '斑鳩')).status, 'skipped');
+  assert.equal((await searchWeb({ env: {}, fetch: f }, fakeDb().db, '斑鳩')).status, 'skipped');
+  assert.equal((await searchWeb({ env, fetch: f }, null, '斑鳩')).status, 'skipped');
   assert.equal(seen.length, 0);
-});
-
-test('没有 Brave key 或没有数据库时跳过对应部分', async () => {
-  const noKey = (await (await createHandler(deps({ env: { BRAVE_API_KEY: undefined } }))(req('斑鳩'))).json()) as any;
-  assert.equal(noKey.web.status, 'skipped');
-  assert.equal(noKey.cards.status, 'ok');
-
-  const noDb = (await (await createHandler(deps({ db: null }))(req('斑鳩'))).json()) as any;
-  assert.equal(noDb.cards.status, 'skipped');
-  assert.equal(noDb.web.status, 'skipped');
-});
-
-test('数据库连不上：报错里不带连接串', async () => {
-  const h = createHandler(
-    deps({
-      getDb: async () => {
-        throw new Error('connect failed postgresql://user:pass@host/db');
-      },
-    }),
-  );
-  const body = (await (await h(req('斑鳩'))).json()) as any;
-  assert.equal(body.cards.status, 'skipped');
-  assert.ok(!JSON.stringify(body).includes('pass@host'));
 });
 
 test('所有 Brave 查询都失败时 status 为 error', async () => {
   const fail = (async () => new Response('boom', { status: 500 })) as typeof fetch;
-  const body = (await (await createHandler(deps({ fetch: fail }))(req('斑鳩'))).json()) as any;
-  assert.equal(body.web.status, 'error');
-  assert.equal(body.web.errors.length, 3);
+  assert.equal((await searchWeb({ env, fetch: fail }, fakeDb().db, '斑鳩')).status, 'error');
 });

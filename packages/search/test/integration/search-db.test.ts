@@ -3,15 +3,15 @@
 
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RESERVE_SQL, USED_SQL, searchCards } from '../../api/search.ts';
-import { openTestDb } from '../support/test-db.ts';
+import { createDb, RESERVE_SQL, searchCards, USED_SQL } from '../../src/index.ts';
+import type { ClosableDb } from '../../src/index.ts';
 
 const url = process.env['DATABASE_URL'];
 const skip = url ? false : '没有 DATABASE_URL';
-let db: Awaited<ReturnType<typeof openTestDb>>;
+let db: ClosableDb;
 
-before(async () => {
-  if (url) db = await openTestDb(url);
+before(() => {
+  if (url) db = createDb(url);
 });
 after(async () => {
   if (!db) return;

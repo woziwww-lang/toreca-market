@@ -21,6 +21,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      # 页面必须是静态的：变成动态会拖慢首屏，也会多占函数调用
+      - name: build web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          set -o pipefail
+          pnpm --filter @toreca/web build | tee /tmp/build.log
+          if grep -E "ƒ /\[locale\]" /tmp/build.log; then echo "::error::页面变成动态渲染了"; exit 1; fi
 
   db:
     runs-on: ubuntu-latest
@@ -67,8 +75,8 @@ jobs:
             grep -E "^not ok|error:|ERROR" /tmp/it.log | head -20 | sed 's/^/::error::/'
             exit 1
           }
-      - name: web integration tests
-        run: pnpm --filter @toreca/web test:integration
+      - name: search service integration tests
+        run: pnpm --filter @toreca/search test:integration
       # 冒烟测试：和 worker.yml 一样的 --once 启动方式；没有 PSA 凭证时跳过，汇率要访问外网，这里不跑
       - name: worker --once smoke test
         env:

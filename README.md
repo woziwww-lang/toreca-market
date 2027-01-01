@@ -12,15 +12,27 @@ PSA 评级卡行情与上新/降价提醒，先只给自己用。第一版覆盖
 ```
 packages/core       评级档位、标题解析、自动入库规则、统计（MAD、经验贝叶斯）、证书去重
 packages/adapters   数据源接口、限速、robots 判定、PSA、eBay、汇率客户端
+packages/search     服务层：认卡、平台搜索、关注、推送、状态检查；网页和以后的 agent 共用
 apps/worker         定时任务：PSA 证书核验、统计刷新、汇率
-apps/web            搜索页（Vercel）：卡库匹配 + 各平台链接（Brave Search API）
+apps/web            网页（Vercel，Next.js 16）：中日英三语，页面静态，数据由浏览器再取
 db/migrations       Postgres 迁移（按文件名顺序执行）
 db/seed             卡主数据种子（未校对，verified = false）
 scripts             migrate / seed / backup
 docs                计划清单与合规规则
 ```
 
-`apps/web` 目前是一个静态页面加一个函数，没有用框架；行情页、提醒等在阶段 1 后半再换成 Next.js。部署见 [docs/deploy.md](docs/deploy.md) 第 5 节。
+## 网页
+
+```bash
+pnpm --filter @toreca/web dev      # http://localhost:3000，需要 DATABASE_URL
+pnpm --filter @toreca/web build    # 页面必须显示为 ● 静态，CI 会检查
+```
+
+- 页面外壳是静态的，不依赖数据库。不要在 `app/[locale]` 里读 cookie、请求头或数据库，那会让整页变成动态。
+- 语言跳转写在 `next.config.ts` 的 redirects，没有用中间件。文字都在 `messages/*.json`，三份的键必须一致，测试会检查。
+- 接口统一用 `lib/server/http.ts` 的 `route()`：只接受本站页面发出的请求，错误用 RFC 9457 格式，日志不记搜索词和网址。
+- 配色在 `app/globals.css`。镭射条 `.hologram` 只用在「你搜的那个等级」，不要用到别处。
+- 部署见 [docs/deploy.md](docs/deploy.md) 第 5 节。
 
 ## worker
 
@@ -53,6 +65,7 @@ pnpm db:seed
 pnpm test
 pnpm typecheck
 pnpm --filter @toreca/worker test:integration   # 需要 DATABASE_URL，且已 migrate + seed
+pnpm --filter @toreca/search test:integration
 ```
 
 没装 node 依赖时，集成测试也可以用本机 `psql` 跑：`TEST_DB_DRIVER=psql`。

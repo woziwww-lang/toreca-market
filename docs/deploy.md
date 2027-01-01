@@ -7,7 +7,7 @@
 | 数据库迁移 | GitHub Actions（`migrate.yml`） | main 的 CI 通过后自动执行新迁移 |
 | 备份 | GitHub Actions（`backup.yml`）+ Cloudflare R2 | 每天 03:30（日本时间）pg_dump 到 R2，保留 30 天 |
 | 恢复演练 | GitHub Actions（`restore-check.yml`） | 每月 2 日把最新备份恢复进临时库，核对行数 |
-| 搜索页 | Vercel Hobby（`apps/web`） | 卡库匹配 + 各平台链接；仅限个人非商业用途 |
+| 网页 | Vercel Hobby（`apps/web`） | 仅限个人非商业用途 |
 
 公开仓库的 Actions 用标准 runner 免费。各家的额度会变，以官网为准。
 
@@ -71,29 +71,43 @@ select count(*) from watch;  -- 7
 
 之后全部自动运行；任务失败时 Actions 会发邮件通知。
 
-## 5. 搜索页（Vercel）
+## 5. 网页（Vercel）
 
-`apps/web` 是一个静态页面加一个函数 `api/search.ts`：
+Vercel 项目 `toreca-search`（团队 morimogu）连到这个仓库，Root Directory 是 `apps/web`。推到 `main` 部署正式网址，推到别的分支生成预览网址。
+函数放在新加坡（`sin1`），和 Neon 同一区域。
 
-- 卡库：在 Neon 的 `card` / `card_alias` 里匹配卡号、卡名、别名，带出各规格的行情统计。
-- 各平台：用 Brave Search API 查一次全网，再按 `BRAVE_SITES`（默认 メルカリ、ヤフオク）各查一次，按域名分组。
-  メルカリ、ヤフオク 只拿搜索引擎收录的内容，服务器不访问这两个平台。结果不存库、不缓存。
+### 登录保护
 
-Vercel 项目 `toreca-search`（团队 morimogu）已经连到这个仓库，Root Directory 是 `apps/web`，推到 `main` 就自动部署。
-构建设置在 `apps/web/vercel.json`；函数放在新加坡（`sin1`），和 Neon 同一区域，查库不用跨太平洋。
-环境变量在 Vercel 项目 Settings → Environment Variables 里填（GitHub Secrets 读不到）：
+Settings → Deployment Protection → Vercel Authentication 选 **All Deployments**，正式网址也要登录你的 Vercel 账号才能打开。
+程序自己没有口令，所以新版上线之前必须先打开这一项；`worker.yml` 每轮会检查它还在不在。
 
-| 变量 | 值 | 没有时 |
-| --- | --- | --- |
-| `ACCESS_TOKEN` | 自己定一个长一点的口令，页面第一次打开时输入 | 接口拒绝所有请求 |
-| `DATABASE_URL` | Neon 连接串，建议用 pooled（主机名带 `-pooler`） | 卡库不查；Brave 也不查（没法记额度） |
-| `BRAVE_API_KEY` | Brave Search API 的 key | 只查卡库 |
-| `BRAVE_MONTHLY_LIMIT` | 可选，默认 950 | — |
-| `BRAVE_SITES` | 可选，逗号分隔的域名，最多 4 个 | 默认 `jp.mercari.com,auctions.yahoo.co.jp` |
+同一页的 Protection Bypass for Automation 生成一个密钥，填进 GitHub Secrets 的 `VERCEL_BYPASS`，给 worker 检查网站用。
+拿到它就能绕过登录，不要放进网址或日志；泄露了就在这里重新生成。
 
-每次搜索用 1 + 站点数 次 Brave 查询（默认 3 次），记在 `api_usage`（`source = 'brave'`）。
-Brave 每月送 5 美元额度，约 1,000 次；超出会从绑定的卡扣费，所以上限默认留了余量。
+### 环境变量
+
+Settings → Environment Variables。GitHub Secrets 读不到，要另外填。Production 和 Preview 分开填：
+
+| 变量 | Production | Preview | 没有时 |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | 正式库 `small-dust-62232719` 的连接串（带 `-pooler`） | 预览库 `damp-hall-87360217` 的连接串（带 `-pooler`） | 页面能打开，数据显示「服务器还没设置完」 |
+| `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` | 同一对 | 同一对 | 通知不能用 |
+| `BRAVE_API_KEY` | 正式用的 key | 另一个 key | 平台结果不能用（阶段 3 起） |
+| `BRAVE_MONTHLY_LIMIT` | 950 | 50 | 默认 950 |
+
+VAPID 密钥在自己电脑上生成：`npx web-push generate-vapid-keys`。换掉它，所有设备都要重新开启通知。
+
 改了环境变量要重新部署一次才生效（Deployments → 最新一次 → Redeploy）。
+
+### 预览库
+
+另一个免费 Neon 项目 `toreca-preview`（`damp-hall-87360217`），只有种子数据。把它的直连串（不带 `-pooler`）填进 GitHub Secrets 的 `PREVIEW_DATABASE_URL`，
+之后每次推分支，CI 通过后 `migrate.yml` 会自动在预览库执行迁移和种子。
+
+### worker 报到
+
+在 Healthchecks.io 建一个检查，把报到网址填进 GitHub Secrets 的 `HEALTHCHECKS_URL`。
+GitHub 的定时任务经常晚到，Period 和 Grace 先各设 6 小时，看几天实际情况再收紧。
 
 ## 注意
 
