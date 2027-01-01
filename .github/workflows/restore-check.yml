@@ -31,12 +31,10 @@ jobs:
           --health-retries 10
     env:
       RESTORE_DATABASE_URL: postgres://restore:restore@localhost:5432/restore
-      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: ${{ secrets.R2_BUCKET }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
     steps:
       - id: check
+        env:
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
           if [ -z "$R2_BUCKET" ]; then
             echo "::notice::还没设置 R2 secrets，跳过恢复演练"
@@ -45,7 +43,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.check.outputs.ready == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # pg_dump 18 导出的 SQL 带 \restrict 等新指令，psql 要用同一主版本
       - if: steps.check.outputs.ready == 'true'
         name: match psql to server version
@@ -60,4 +58,9 @@ jobs:
             echo "/usr/lib/postgresql/$server_major/bin" >> "$GITHUB_PATH"
           fi
       - if: steps.check.outputs.ready == 'true'
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: bash scripts/restore-check.sh

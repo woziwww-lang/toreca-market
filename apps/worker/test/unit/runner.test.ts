@@ -9,10 +9,10 @@ const NOW = new Date('2027-01-04T00:00:00Z');
 const ago = (min: number) => new Date(NOW.getTime() - min * MINUTE);
 
 test('graceMs：定时任务早到几秒也算到期', () => {
-  const specs = [{ name: 'ebay-sweep', intervalMs: 15 * MINUTE }];
-  const states = [{ job: 'ebay-sweep', lastRunAt: new Date(NOW.getTime() - 14 * MINUTE - 50_000) }];
+  const specs = [{ name: 'some-job', intervalMs: 15 * MINUTE }];
+  const states = [{ job: 'some-job', lastRunAt: new Date(NOW.getTime() - 14 * MINUTE - 50_000) }];
   assert.deepEqual(dueJobs(specs, states, NOW), []);
-  assert.deepEqual(dueJobs(specs, states, NOW, 3 * MINUTE), ['ebay-sweep']);
+  assert.deepEqual(dueJobs(specs, states, NOW, 3 * MINUTE), ['some-job']);
 });
 
 test('runDue：只跑到期的任务，成功和失败都记录，返回失败列表', async () => {

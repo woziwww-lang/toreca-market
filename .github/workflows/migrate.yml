@@ -1,0 +1,46 @@
+name: migrate
+
+# 生产库迁移：main 上的 CI 全部通过之后自动执行，也可以手动触发。
+# 和 worker 共用并发组，两边不会同时写库。
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    # 只认本仓库 main 的 push；外部 PR 就算分支也叫 main，也拿不到生产库
+    if: >-
+      github.repository == 'woziwww-lang/toreca-market' && (
+        github.event_name == 'workflow_dispatch' || (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_DB: ${{ secrets.DATABASE_URL != '' }}
+    steps:
+      - if: env.HAS_DB != 'true'
+        run: echo "::notice::还没设置 DATABASE_URL secret，跳过迁移"
+      - if: env.HAS_DB == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - if: env.HAS_DB == 'true'
+        name: migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: bash scripts/migrate.sh && bash scripts/migrate.sh --check && echo "schema is up to date"

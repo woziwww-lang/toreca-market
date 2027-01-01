@@ -69,3 +69,32 @@ test('没有评级公司时，不把长数字当证书号', () => {
 test('箔押し（无サイン）记为 FOIL', () => {
   assert.ok(parseTitle('柳木叶夢 SSP 箔押し LO-6406-X').variants.includes('FOIL'));
 });
+
+test('BGS 10 本来就是 Pristine，只有 Black Label 单独一档', () => {
+  assert.equal(parseTitle('BGS 10 Pristine LO-6406-X').qualifier, undefined);
+  assert.equal(parseTitle('BGS 10 Pristine LO-6406-X').grade, 10);
+  assert.equal(parseTitle('BGS10 ブラックラベル LO-6406-X').qualifier, 'BLACK_LABEL');
+});
+
+test('枚数、连番不会被读成分数；PSA10 連番 仍读得出 10 分', () => {
+  assert.equal(parseTitle('PSA 2枚セット').grade, undefined);
+  assert.equal(parseTitle('PSA10 連番 LO-6467-K').grade, 10);
+});
+
+test('未鑑定 是裸卡；鑑定品 没写公司也算评级卡', () => {
+  assert.equal(parseTitle('未鑑定 LO-6467-K').gradeIssue, undefined);
+  assert.equal(parseTitle('鑑定品 LO-6467-K').gradeIssue, 'grade_unparsed');
+});
+
+test('品相只读明确写法，评级卡不读', () => {
+  assert.equal(parseTitle('LO-6467-K Aランク').condition, 'A');
+  assert.equal(parseTitle('LO-6467-K 状態:C').condition, 'C');
+  assert.equal(parseTitle('LO-6467-K 美品').condition, undefined);
+  assert.equal(parseTitle('PSA10 LO-6467-K 状態A').condition, undefined);
+});
+
+test('稀有度代码由调用方传入（数据库的 rarity 表）', () => {
+  assert.deepEqual(parseTitle('SSP 柳木叶夢').rarities, ['SSP']);
+  assert.deepEqual(parseTitle('SCR 孫悟空 FB01-139', { rarities: ['SCR', 'SR'] }).rarities, ['SCR']);
+  assert.deepEqual(parseTitle('SP 斑鳩', { rarities: [] }).rarities, []);
+});

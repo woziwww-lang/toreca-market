@@ -3,7 +3,8 @@
 | 组件 | 服务 | 做什么 |
 | --- | --- | --- |
 | 数据库 | Neon Free | Postgres；每个项目 1 GB 存储、每月 100 CU-hours，空闲 5 分钟缩到零 |
-| worker | GitHub Actions（`worker.yml`） | 每 15 分钟跑一轮到期任务 |
+| worker | GitHub Actions（`worker.yml`） | 每 20 分钟跑一轮到期任务 |
+| 数据库迁移 | GitHub Actions（`migrate.yml`） | main 的 CI 通过后自动执行新迁移 |
 | 备份 | GitHub Actions（`backup.yml`）+ Cloudflare R2 | 每天 03:30（日本时间）pg_dump 到 R2，保留 30 天 |
 | 恢复演练 | GitHub Actions（`restore-check.yml`） | 每月 2 日把最新备份恢复进临时库，核对行数 |
 | 搜索页 | Vercel Hobby（`apps/web`） | 卡库匹配 + 各平台链接；仅限个人非商业用途 |
@@ -16,9 +17,16 @@
 控制台：https://console.neon.tech/app/projects/small-dust-62232719/
 
 2027-01-01 已通过 Neon 连接器在 `production` 上执行 `0001_init.sql`、`0002_worker.sql` 和全部种子，并写入了 `schema_migrations`，
-所以 `migrate.sh` 之后只会执行新的迁移。结果和 CI 里用同一批文件建的库逐项一致（列定义、约束和索引数量、卡主数据和别名的 md5）。
+之后的迁移都由 `migrate.yml` 执行。结果和 CI 里用同一批文件建的库逐项一致（列定义、约束和索引数量、卡主数据和别名的 md5）。
 
 本地开发、CI、恢复演练都用 Postgres 18，和生产保持同一主版本。
+
+### 改表的规矩
+
+1. 新建 `db/migrations/000N_xxx.sql`，推到分支，等 CI 通过。CI 会在全新库和「有旧数据的库」上各跑一遍，结果要一致（`scripts/test-upgrade.sh`）。
+2. 合并到 `main`，CI 再跑一遍，通过后 `migrate.yml` 自动在生产库执行。
+3. worker 每次启动先用 `migrate.sh --check` 确认迁移已经跑完，没跑完就失败并发邮件，不会用新代码写旧表。
+4. 迁移只加不删。要删的旧列、旧表放到下一个版本，这样出问题时网页可以直接退回上一版。
 
 连接串：控制台 → Connect，**关掉 Connection pooling**，复制直连串（主机名里不带 `-pooler`），形如
 `postgresql://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`。
@@ -38,10 +46,12 @@ worker 会自动去掉 node-postgres 不认的 `channel_binding`，psql 和 pg_d
 | --- | --- | --- |
 | `DATABASE_URL` | Neon 直连串 | worker、备份都跳过 |
 | `PSA_API_TOKEN` | PSA Public API token | PSA 证书任务跳过 |
-| `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` | eBay 生产环境 keyset | eBay 扫描跳过 |
+| `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` | eBay 生产环境 keyset | 现在还不用，做上新推送时才需要 |
 | `R2_ENDPOINT` / `R2_BUCKET` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | 第 2 步的值 | 备份、恢复演练跳过 |
 
-可选的 Variables（同一页的 Variables 标签）：`EBAY_MARKETPLACE_ID`（默认 `EBAY_US`）、`EBAY_SWEEP_QUERIES`（用 `|` 分隔）。
+每个密钥只传给用到它的那一步；装依赖的步骤拿不到任何密钥。
+
+建议在仓库里再打开三项设置：Settings → Advanced Security 里的 Dependabot security updates；Settings → Rules 里给 `main` 加「必须通过 CI（test、db）才能合并」；同一处禁止强制推送。
 
 ## 4. 第一次运行
 
@@ -87,7 +97,7 @@ Brave 每月送 5 美元额度，约 1,000 次；超出会从绑定的卡扣费�
 
 ## 注意
 
-- **Neon 计算量**：worker 每跑一次，数据库会多醒 5 分钟。按 0.25 CU 算，每 15 分钟一轮约用 70 CU-hours/月（免费额度 100）。项目默认自动伸缩上限是 2 CU，负载高时会按更高的 CU 计；想封顶可以在 Branches → production → Compute 里把上限改成 0.25。在 Neon 的 Usage 页面看用量，接近 100 就把 `worker.yml` 的 cron 改成 `*/20` 或 `*/30`。
+- **Neon 计算量**：worker 每跑一次，数据库会多醒 5 分钟。算力上限已锁到 0.25 CU，每 20 分钟一轮约用 54 CU-hours/月，加上网页访问约 55–70（免费额度 100）。在 Neon 的 Usage 页面看用量，接近 100 就把 `worker.yml` 改成每 30 分钟一轮。
 - **60 天无活动会停用定时任务**：公开仓库 60 天没有提交，GitHub 会自动停用定时工作流。收到邮件后在 Actions 页面重新启用，或推一个提交。
 - **日志是公开的**：worker 只打印计数和任务名，不要在日志里打印商品明细或扩展数据。
 - **定时不精确**：GitHub 的定时任务高峰期会延迟几分钟；worker 对到期判断留了 3 分钟余量。

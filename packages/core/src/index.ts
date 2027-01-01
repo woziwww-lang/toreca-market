@@ -1,9 +1,11 @@
 export { normalizeTitle } from './normalize.ts';
-export { parseTitle } from './parse-title.ts';
-export type { Grader, Variant, ParsedTitle } from './parse-title.ts';
+export { GRADING_COMPANIES, PSA_DEFECTS, gradeCode, isValidGrade } from './grading.ts';
+export type { Grader, GradingCompany, GradeQualifier, RawCondition } from './grading.ts';
+export { parseTitle, DEFAULT_TITLE_RARITIES } from './parse-title.ts';
+export type { GradeIssue, ParsedTitle, ParseOptions, Variant } from './parse-title.ts';
 export { decide } from './match.ts';
 export type { CardRecord, SkuTarget, CertVerification, Decision } from './match.ts';
-export { median, mad, outlierWindow, outlierFlags, fitGroupPrior, shrinkEstimate } from './stats.ts';
-export type { Sale, GroupPrior, Estimate } from './stats.ts';
+export { median, mad, outlierWindow, outlierFlags, fitGroupPrior, groupEstimate, shrinkEstimate } from './stats.ts';
+export type { Sale, GroupPrior, Estimate, GroupEstimate } from './stats.ts';
 export { relateByCert } from './dedup.ts';
 export type { CertListing, CertRelation } from './dedup.ts';

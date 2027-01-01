@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitGroupPrior, mad, median, outlierFlags, outlierWindow, shrinkEstimate } from '../src/index.ts';
+import { fitGroupPrior, groupEstimate, mad, median, outlierFlags, outlierWindow, shrinkEstimate } from '../src/index.ts';
 
 test('median 与 MAD', () => {
   assert.equal(median([3, 1, 2]), 2);
@@ -47,4 +47,16 @@ test('fitGroupPrior + shrinkEstimate：成交少时靠近先验，成交多时�
     assert.ok(Math.abs(many.estimateJpy - 90000) / 90000 < 0.02);
     assert.ok(few.lowJpy < few.estimateJpy && few.estimateJpy < few.highJpy);
   }
+});
+
+test('同类成交不够 → 无估值，不报错，也不给假区间', () => {
+  assert.deepEqual(groupEstimate([], []), { status: 'none', n: 0 });
+  assert.deepEqual(groupEstimate([], [[20_000]]), { status: 'none', n: 0 });
+  assert.deepEqual(groupEstimate([20_000, 21_000, 22_000], [[20_000, 21_000, 22_000]]), { status: 'none', n: 3 });
+});
+
+test('至少 3 个规格、合计 10 笔 → 给区间；自己满 3 笔才给估计值', () => {
+  const group = [[20_000, 21_000, 22_000, 20_500], [30_000, 31_000, 29_000], [25_000, 26_000, 24_000]];
+  assert.equal(groupEstimate([], group).status, 'insufficient');
+  assert.equal(groupEstimate([20_000, 21_000, 22_000, 20_500], group).status, 'ok');
 });

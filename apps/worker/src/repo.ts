@@ -1,33 +1,63 @@
 // worker 用到的全部 SQL。每个函数只做一件事，参数化查询。
 
-import type { CardRecord, Grader, Variant } from '@toreca/core';
-import type { EbayListing, PsaCert } from '@toreca/adapters';
+import { DEFAULT_TITLE_RARITIES } from '@toreca/core';
+import type { CardRecord, Grader, RawCondition, Variant } from '@toreca/core';
+import type { FxRate, PsaCert } from '@toreca/adapters';
 import type { Db } from './db.ts';
 
 export interface CardRow extends CardRecord {
+  psaSpecId?: number;
   psaCardNumber?: string;
   psaVariety?: string;
 }
 
+interface CardDbRow {
+  card_id: string | number;
+  card_no: string;
+  rarity: string | null;
+  lang: 'JP' | 'EN';
+  is_parallel: boolean;
+  finish: 'FOIL' | null;
+  signature_kind: 'FOIL_STAMPED' | 'AUTOGRAPH' | null;
+  distribution: string;
+  psa_spec_id: string | number | null;
+  psa_card_number: string | null;
+  psa_variety: string | null;
+}
+
 export async function loadCards(db: Db): Promise<CardRow[]> {
-  const { rows } = await db.query<{
-    card_id: string | number;
-    card_no: string;
-    rarity: string | null;
-    variant: Variant | null;
-    lang: 'JP' | 'EN';
-    psa_card_number: string | null;
-    psa_variety: string | null;
-  }>('select card_id, card_no, rarity, variant, lang, psa_card_number, psa_variety from card');
+  const { rows } = await db.query<CardDbRow>(
+    `select card_id, card_no, rarity, lang, is_parallel, finish, signature_kind, distribution,
+            psa_spec_id, psa_card_number, psa_variety
+     from card order by card_id`,
+  );
   return rows.map((r) => ({
     cardId: Number(r.card_id),
     cardNo: r.card_no,
     rarity: r.rarity ?? undefined,
-    variant: r.variant ?? undefined,
+    traits: traitsOf(r),
     lang: r.lang,
+    psaSpecId: r.psa_spec_id == null ? undefined : Number(r.psa_spec_id),
     psaCardNumber: r.psa_card_number == null ? undefined : String(r.psa_card_number),
     psaVariety: r.psa_variety == null ? undefined : String(r.psa_variety),
   }));
+}
+
+// 卡的几类属性 → 标题里能认出来的版本词
+export function traitsOf(c: Pick<CardDbRow, 'is_parallel' | 'finish' | 'signature_kind' | 'distribution'>): Variant[] {
+  const traits: Variant[] = [];
+  if (c.is_parallel) traits.push('PARALLEL');
+  if (c.finish === 'FOIL') traits.push('FOIL');
+  if (c.signature_kind === 'FOIL_STAMPED') traits.push('FOIL_SIGNATURE');
+  if (c.signature_kind === 'AUTOGRAPH') traits.push('AUTOGRAPH');
+  if (c.distribution === 'TOP_PRIZE' || c.distribution === 'TWO_LOSS_AWARD') traits.push(c.distribution);
+  return traits;
+}
+
+// 标题解析要认的稀有度代码
+export async function loadTitleRarities(db: Db): Promise<string[]> {
+  const { rows } = await db.query<{ code: string }>('select distinct code from rarity where in_title order by code');
+  return rows.length > 0 ? rows.map((r) => r.code) : [...DEFAULT_TITLE_RARITIES];
 }
 
 export async function ensureSku(
@@ -36,20 +66,22 @@ export async function ensureSku(
   grader: Grader,
   grade?: number,
   qualifier?: string,
+  condition?: RawCondition,
 ): Promise<number> {
-  const g = grader === 'RAW' ? null : (grade ?? null);
-  const q = grader === 'RAW' ? null : (qualifier ?? null);
+  const raw = grader === 'RAW';
+  const params = [cardId, grader, raw ? null : (grade ?? null), raw ? null : (qualifier ?? null), raw ? (condition ?? null) : null];
   await db.query(
-    'insert into sku (card_id, grader, grade, qualifier) values ($1, $2, $3, $4) on conflict do nothing',
-    [cardId, grader, g, q],
+    'insert into sku (card_id, grader, grade, qualifier, condition) values ($1, $2, $3, $4, $5) on conflict do nothing',
+    params,
   );
   const { rows } = await db.query<{ sku_id: string | number }>(
     `select sku_id from sku
-     where card_id = $1 and grader = $2 and grade is not distinct from $3::numeric and qualifier is not distinct from $4::text`,
-    [cardId, grader, g, q],
+     where card_id = $1 and grader = $2 and grade is not distinct from $3::numeric
+       and qualifier is not distinct from $4::text and condition is not distinct from $5::text`,
+    params,
   );
   const row = rows[0];
-  if (!row) throw new Error(`sku not found after insert: card ${cardId} ${grader} ${g} ${q}`);
+  if (!row) throw new Error(`sku not found after insert: card ${params.join(' ')}`);
   return Number(row.sku_id);
 }
 
@@ -131,38 +163,25 @@ export async function linkListingsByCert(db: Db, certNo: string, skuId: number):
   return rows.length;
 }
 
-// ---- eBay（仅展示） ----
-
-export async function upsertEbayListing(db: Db, item: EbayListing, skuId: number | null): Promise<void> {
+// 第一次靠标签文字对上之后，把 PSA 的 SpecID 记到卡上，以后标签换写法也能对上
+export async function savePsaSpecId(db: Db, cardId: number, specId: number): Promise<void> {
   await db.query(
-    `insert into ebay_listing (item_id, sku_id, title, price, currency, url, image_url, seller_username, item_created_at, fetched_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     on conflict (item_id) do update set
-       sku_id = excluded.sku_id, title = excluded.title, price = excluded.price, currency = excluded.currency,
-       url = excluded.url, image_url = excluded.image_url, seller_username = excluded.seller_username,
-       fetched_at = excluded.fetched_at`,
-    [
-      item.itemId,
-      skuId,
-      item.title,
-      item.price ?? null,
-      item.currency ?? null,
-      item.url,
-      item.imageUrl ?? null,
-      item.sellerUsername ?? null,
-      item.itemCreatedAt ?? null,
-      item.fetchedAt,
-    ],
+    `update card set psa_spec_id = $2 where card_id = $1 and psa_spec_id is null
+       and not exists (select 1 from card where psa_spec_id = $2)`,
+    [cardId, specId],
   );
 }
 
-// 许可协议：展示数据不能比站上旧 6 小时；超过就删，也覆盖了「下架后删除」
-export async function purgeStaleEbay(db: Db, now: Date): Promise<number> {
-  const { rows } = await db.query<{ item_id: string }>(
-    `delete from ebay_listing where fetched_at < $1::timestamptz - interval '6 hours' returning item_id`,
-    [now],
-  );
-  return rows.length;
+// ---- 汇率 ----
+
+export async function upsertFxRates(db: Db, rates: readonly FxRate[]): Promise<void> {
+  for (const r of rates) {
+    await db.query(
+      `insert into fx_rate (day, pair, rate, source) values ($1::date, $2, $3, $4)
+       on conflict (day, pair) do update set rate = excluded.rate, source = excluded.source`,
+      [r.day, r.pair, r.rate, r.source],
+    );
+  }
 }
 
 // ---- 统计与任务状态 ----

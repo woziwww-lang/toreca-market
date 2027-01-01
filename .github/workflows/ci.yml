@@ -1,26 +1,30 @@
 name: ci
 
+# 每个分支都跑。main 上跑通过之后，migrate.yml 才会去动生产库。
 on:
   push:
-    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
-      # 还没有 lockfile；第一次在本地 pnpm install 并提交 pnpm-lock.yaml 后改成 --frozen-lockfile
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
 
   db:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         # 和 Neon 生产库同一主版本
@@ -39,15 +43,21 @@ jobs:
     env:
       DATABASE_URL: postgres://toreca:toreca@localhost:5432/toreca
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
-      - run: pnpm install --no-frozen-lockfile
-      # 迁移和种子都要能重复执行
-      - run: bash scripts/migrate.sh && bash scripts/migrate.sh
-      - run: bash scripts/seed.sh && bash scripts/seed.sh
+      - run: pnpm install --frozen-lockfile
+      # 迁移和种子都要能重复执行；--check 在执行前报「有没跑的」，执行后不报
+      - name: migrate and seed
+        run: |
+          if bash scripts/migrate.sh --check; then echo "::error::--check should report pending migrations"; exit 1; fi
+          bash scripts/migrate.sh && bash scripts/migrate.sh
+          bash scripts/migrate.sh --check
+          bash scripts/seed.sh && bash scripts/seed.sh
+      - name: upgrade path from existing data
+        run: bash scripts/test-upgrade.sh
       - run: psql "$DATABASE_URL" -c "refresh materialized view concurrently sku_stats"
       # 失败时把关键行写成 annotation，方便在 Checks 页直接看到原因
       - name: worker integration tests
@@ -59,10 +69,12 @@ jobs:
           }
       - name: web integration tests
         run: pnpm --filter @toreca/web test:integration
-      # 冒烟测试：和 worker.yml 一样的 --once 启动方式；没有 API 凭证时 PSA、eBay 跳过，统计照常刷新
+      # 冒烟测试：和 worker.yml 一样的 --once 启动方式；没有 PSA 凭证时跳过，汇率要访问外网，这里不跑
       - name: worker --once smoke test
+        env:
+          SKIP_JOBS: fx-rate
         run: |
           node apps/worker/src/main.ts --once
-          n=$(psql "$DATABASE_URL" -tAc "select count(*) from job_state where job in ('psa-certs','ebay-sweep','refresh-stats') and last_error is null")
-          test "$n" = "3" || { echo "::error::expected 3 job_state rows, got $n"; exit 1; }
+          n=$(psql "$DATABASE_URL" -tAc "select count(*) from job_state where job in ('psa-certs','refresh-stats') and last_error is null")
+          test "$n" = "2" || { echo "::error::expected 2 job_state rows, got $n"; exit 1; }
       - run: bash -n scripts/backup.sh && bash -n scripts/restore-check.sh

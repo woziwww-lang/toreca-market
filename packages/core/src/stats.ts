@@ -102,6 +102,23 @@ export function shrinkEstimate(prices: readonly number[], prior: GroupPrior, min
   };
 }
 
+// 页面用这个，不直接用 shrinkEstimate：同类卡的成交不够时明确说没有估值，不给看起来很准的假区间。
+export const MIN_PRIOR_SKUS = 3;
+export const MIN_PRIOR_SALES = 10;
+
+export type GroupEstimate = Estimate | { status: 'none'; n: number };
+
+export function groupEstimate(
+  prices: readonly number[],
+  groupSales: ReadonlyArray<readonly number[]>, // 同一「系列 × 稀有度 × 评级」组里各规格的成交，含自己
+  minN = 3,
+): GroupEstimate {
+  const withSales = groupSales.filter((g) => g.length > 0);
+  const total = withSales.reduce((n, g) => n + g.length, 0);
+  if (withSales.length < MIN_PRIOR_SKUS || total < MIN_PRIOR_SALES) return { status: 'none', n: prices.length };
+  return shrinkEstimate(prices, fitGroupPrior(withSales), minN);
+}
+
 function mean(xs: readonly number[]): number {
   return xs.reduce((a, b) => a + b, 0) / xs.length;
 }

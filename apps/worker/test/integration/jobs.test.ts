@@ -4,9 +4,9 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ClosableDb } from '../../src/db.ts';
-import { runEbaySweep, runPsaCerts, runRefreshStats } from '../../src/jobs.ts';
+import { runFxRate, runPsaCerts, runRefreshStats } from '../../src/jobs.ts';
 import type { JobContext } from '../../src/jobs.ts';
-import { loadJobStates, recordJobRun } from '../../src/repo.ts';
+import { ensureSku, loadCards, loadJobStates, loadTitleRarities, recordJobRun } from '../../src/repo.ts';
 import { openTestDb } from '../support/test-db.ts';
 
 const url = process.env['DATABASE_URL'];
@@ -30,7 +30,8 @@ after(async () => {
 async function cleanup() {
   await db.query(`delete from listing where source_item_id like 'itest-%'`);
   await db.query(`delete from cert where cert_no like '99000000%'`);
-  await db.query(`delete from ebay_listing where item_id like 'itest-%'`);
+  await db.query(`delete from fx_rate where day = '1999-01-04'`);
+  await db.query(`update card set psa_spec_id = null where psa_spec_id = 990001`);
   await db.query(`delete from api_usage where day = '2027-01-04'`);
   await db.query(`delete from job_state where job like 'itest-%'`);
 }
@@ -48,7 +49,7 @@ async function insertListing(itemId: string, certNo: string, isBundle = false) {
 }
 
 const psaBody = (certNo: string, cardNumber: string, variety: string) =>
-  JSON.stringify({ PSACert: { CertNumber: certNo, CardNumber: cardNumber, Variety: variety, CardGrade: 'GEM MT 10', TotalPopulation: 42 } });
+  JSON.stringify({ PSACert: { CertNumber: certNo, SpecID: cardNumber === '6408' ? 990001 : 990002, CardNumber: cardNumber, Variety: variety, CardGrade: 'GEM MT 10', TotalPopulation: 42 } });
 
 test('PSA 任务：证书对上标签 → 存证书、归卡、商品自动入库；打包商品不归；用量计入 api_usage', { skip }, async () => {
   await insertListing('itest-psa-1', '990000001');
@@ -94,6 +95,9 @@ test('PSA 任务：证书对上标签 → 存证书、归卡、商品自动入�
     ],
   );
 
+  const { rows: spec } = await db.query<{ card_no: string }>(`select card_no from card where psa_spec_id = 990001`);
+  assert.deepEqual(spec.map((r) => r.card_no), ['LO-6408-S'], '第一次对上之后记下 SpecID');
+
   const { rows: usage } = await db.query<{ calls: number }>(`select calls from api_usage where source = 'psa' and day = '2027-01-04'`);
   assert.equal(usage[0]?.calls, 2);
 
@@ -102,48 +106,46 @@ test('PSA 任务：证书对上标签 → 存证书、归卡、商品自动入�
   assert.equal(calls, 2);
 });
 
-test('eBay 任务：写入 ebay_listing 并按标题归规格；超过 6 小时的删除；不碰 listing 和 price_point', { skip }, async () => {
-  await db.query(
-    `insert into ebay_listing (item_id, title, url, fetched_at) values ('itest-old', 'old', 'https://example.test/old', $1::timestamptz - interval '7 hours')`,
-    [NOW],
-  );
-  const { rows: before } = await db.query<{ n: number }>(`select count(*)::int as n from price_point`);
-
+test('汇率任务：按公布日写入，重复跑不会多出行', { skip }, async () => {
   const fetch: JobContext['fetch'] = async (u) => {
-    if (u.endsWith('/oauth2/token')) return Response.json({ access_token: 'APP', expires_in: 7200 });
-    const q = new URL(u).searchParams.get('q') ?? '';
-    return Response.json({
-      itemSummaries: [
-        {
-          itemId: `itest-${q.length}`,
-          title: q.includes('lycee') ? 'PSA 10 Lycee LO-6467-K Touka Goshoin KR' : 'PSA 10 Fusion World E-99 Shenron',
-          price: { value: '150.00', currency: 'USD' },
-          itemWebUrl: `https://example.test/${q.length}`,
-        },
-      ],
-    });
+    const base = new URL(u).searchParams.get('base');
+    return Response.json({ amount: 1, base, date: '1999-01-04', rates: { JPY: base === 'USD' ? 112.5 : 13.6 } });
   };
-
-  const res = await runEbaySweep(ctx(fetch), { clientId: 'id', clientSecret: 's' }, ['lycee psa', 'fusion world energy marker psa']);
-  // E-99 没写版本词，不猜，不归规格
-  assert.deepEqual(res, { fetched: 2, matched: 1, purged: 1 });
-
-  const { rows } = await db.query<{ item_id: string; card_no: string | null }>(
-    `select e.item_id, c.card_no from ebay_listing e left join sku s using (sku_id) left join card c using (card_id)
-     where e.item_id like 'itest-%' order by 1`,
+  assert.deepEqual(await runFxRate(ctx(fetch)), { days: ['1999-01-04'] });
+  await runFxRate(ctx(fetch));
+  const { rows } = await db.query<{ pair: string; rate: number }>(
+    `select pair, rate from fx_rate where day = '1999-01-04' order by pair`,
   );
-  assert.deepEqual(
-    rows.map((r) => [r.item_id, r.card_no]),
-    [
-      ['itest-30', null],
-      ['itest-9', 'LO-6467-K'],
-    ],
-  );
+  assert.deepEqual(rows.map((r) => [r.pair, Number(r.rate)]), [['CNYJPY', 13.6], ['USDJPY', 112.5]]);
+});
 
-  const { rows: after } = await db.query<{ n: number }>(`select count(*)::int as n from price_point`);
-  assert.equal(after[0]?.n, before[0]?.n, 'eBay 数据不能进价格表');
-  const { rows: usage } = await db.query<{ calls: number }>(`select calls from api_usage where source = 'ebay_browse' and day = '2027-01-04'`);
-  assert.equal(usage[0]?.calls, 2);
+test('领域模型：属性、档位、品相', { skip }, async () => {
+  const cards = await loadCards(db);
+  const by = (no: string) => cards.filter((c) => c.cardNo === no).map((c) => c.traits);
+  assert.deepEqual(by('LO-6408-S'), [['FOIL_SIGNATURE']]);
+  assert.deepEqual(by('LO-6406-X'), [['FOIL']]);
+  assert.deepEqual(by('LO-6460-V'), [['TOP_PRIZE']]);
+  assert.deepEqual(by('E-99').sort(), [[], ['PARALLEL']]);
+  assert.ok((await loadTitleRarities(db)).includes('SSP'));
+
+  const card = cards.find((c) => c.cardNo === 'LO-6467-K');
+  assert.ok(card);
+  const made: number[] = [];
+  try {
+    const ids = [
+      await ensureSku(db, card.cardId, 'ARS', 10, 'PLUS'),
+      await ensureSku(db, card.cardId, 'ARS', 10),
+      await ensureSku(db, card.cardId, 'PSA', 9, 'OC'),
+      await ensureSku(db, card.cardId, 'RAW', undefined, undefined, 'A'),
+      await ensureSku(db, card.cardId, 'RAW', undefined, undefined, 'B'),
+    ];
+    made.push(...ids);
+    assert.equal(new Set(ids).size, 5, '每个档位、每种品相各是一个规格');
+    assert.equal(await ensureSku(db, card.cardId, 'ARS', 10, 'PLUS'), ids[0], '重复调用拿到同一个');
+    await assert.rejects(ensureSku(db, card.cardId, 'PSA', 9.5), /sku_grade_fk/, 'PSA 没有 9.5');
+  } finally {
+    await db.query(`delete from sku where sku_id = any ($1::bigint[])`, [`{${made.join(',')}}`]);
+  }
 });
 
 test('统计刷新与任务状态记录', { skip }, async () => {

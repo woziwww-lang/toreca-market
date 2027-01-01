@@ -2,6 +2,15 @@
 
 完整计划见 [二手卡牌行情平台 落地推进计划](https://claude.ai/artifact/4gRGCytZddMYC45eYNSKUK)。14 周：2027-01-04 至 2027-04-11。
 
+2027-01-01 起先做一轮「生产级前端与后端」，把第 3、5–8 周的一部分提前，见 [前端与后端服务计划](https://claude.ai/artifact/BhLxgasrjxnRoAFJScERMB)：
+
+- [x] 1 数据地基：领域模型、评级误判和转卖合并、迁移工作流、依赖锁定（关卡 A）
+- [ ] 2 骨架（关卡 B）
+- [ ] 3 搜索主流程，替换线上旧页面（关卡 C）
+- [ ] 4 行情与验卡
+- [ ] 5 提醒与持有
+- [ ] 6 打磨（关卡 D）
+
 ## 阶段 0 · 准备（第 1 周）
 
 - [ ] 申请 eBay 生产环境 keyset（顺带提交 Marketplace Insights 申请）和 PSA API token
@@ -9,9 +18,10 @@
 - [ ] 试用オークファン，核对这几张卡的成交覆盖和价格，决定是否订阅
 - [ ] 查遊々亭、駿河屋、カードラッシュ 有没有 PSA リセ 4.0 在售；发合作咨询
 - [x] 搭 monorepo、数据库 schema、CI、备份脚本
-- [ ] 本地 `pnpm install` 并提交 `pnpm-lock.yaml`，CI 改用 `--frozen-lockfile`
+- [x] 提交 `pnpm-lock.yaml`，CI 改用 `--frozen-lockfile`
 - [x] 备份、恢复演练的脚本和定时工作流（`backup.yml`、`restore-check.yml`）
-- [ ] 开 Neon 项目和 R2 bucket，填 GitHub Secrets，手动跑第一次（见 [deploy.md](deploy.md)）
+- [x] 开 Neon 项目，填 `DATABASE_URL`，手动跑第一次
+- [ ] 开 R2 bucket，填 4 个 R2 secret（见 [deploy.md](deploy.md)）
 
 ## 阶段 1 · 自用 MVP（第 2–6 周）
 

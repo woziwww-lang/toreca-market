@@ -15,6 +15,7 @@ export interface PsaCert {
   year?: string;
   brand?: string;
   category?: string;
+  specId?: number; // PSA 给每个卡片版本的固定编号，标签换写法也不变
   cardNumber?: string;
   subject?: string;
   variety?: string;
@@ -86,6 +87,7 @@ export function parsePsaCert(certNo: string, body: unknown): PsaCert | null {
     year: str(c['Year']),
     brand: str(c['Brand']),
     category: str(c['Category']),
+    specId: num(c['SpecID']),
     cardNumber: str(c['CardNumber']),
     subject: str(c['Subject']),
     variety: str(c['Variety']),

@@ -26,4 +26,7 @@ aws s3 ls "s3://$R2_BUCKET/backups/" --endpoint-url "$R2_ENDPOINT" | awk '{print
     aws s3 rm "s3://$R2_BUCKET/backups/$key" --endpoint-url "$R2_ENDPOINT" --only-show-errors
   fi
 done
+# 记一行，/api/ready 靠它判断备份是不是太久没跑
+psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -c "insert into job_state (job, last_run_at, last_ok_at, runs) values ('backup', now(), now(), 1)
+  on conflict (job) do update set last_run_at = now(), last_ok_at = now(), last_error = null, runs = job_state.runs + 1"
 echo "backup ok: $file ($(du -h "$tmp/$file" | cut -f1))"
