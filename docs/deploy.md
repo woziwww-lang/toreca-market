@@ -69,7 +69,8 @@ select count(*) from watch;  -- 7
 - 各平台：用 Brave Search API 查一次全网，再按 `BRAVE_SITES`（默认 メルカリ、ヤフオク）各查一次，按域名分组。
   メルカリ、ヤフオク 只拿搜索引擎收录的内容，服务器不访问这两个平台。结果不存库、不缓存。
 
-Vercel 项目的 Root Directory 是 `apps/web`，构建设置在 `apps/web/vercel.json`。
+Vercel 项目 `toreca-search`（团队 morimogu）已经连到这个仓库，Root Directory 是 `apps/web`，推到 `main` 就自动部署。
+构建设置在 `apps/web/vercel.json`；函数放在新加坡（`sin1`），和 Neon 同一区域，查库不用跨太平洋。
 环境变量在 Vercel 项目 Settings → Environment Variables 里填（GitHub Secrets 读不到）：
 
 | 变量 | 值 | 没有时 |
