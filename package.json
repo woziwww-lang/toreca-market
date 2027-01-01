@@ -14,7 +14,7 @@
     "db:backup": "bash scripts/backup.sh"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
+    "@types/node": "^26.6.12",
     "turbo": "^2.5.0",
     "typescript": "^5.9.0"
   }
