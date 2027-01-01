@@ -36,7 +36,7 @@ jobs:
           done
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - if: steps.check.outputs.ready == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # pg_dump 的主版本不能低于数据库；不够新就从 PostgreSQL 官方源装对应版本
       - if: steps.check.outputs.ready == 'true'
         name: match pg_dump to server version
