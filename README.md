@@ -5,7 +5,7 @@ PSA 评级卡行情与上新/降价提醒，先只给自己用。第一版覆盖
 - 推进计划：[二手卡牌行情平台 落地推进计划](https://claude.ai/artifact/4gRGCytZddMYC45eYNSKUK)
 - 推进清单：[docs/roadmap.md](docs/roadmap.md)
 - 合规硬规则：[docs/compliance.md](docs/compliance.md)（写代码前必读）
-- 部署（Neon + GitHub Actions + R2，全部免费档）：[docs/deploy.md](docs/deploy.md)
+- 部署（Neon + GitHub Actions + R2 + Vercel，全部免费档）：[docs/deploy.md](docs/deploy.md)
 
 ## 目录
 
@@ -13,13 +13,14 @@ PSA 评级卡行情与上新/降价提醒，先只给自己用。第一版覆盖
 packages/core       标题解析、自动入库规则、统计（MAD、经验贝叶斯）、证书去重
 packages/adapters   数据源接口、限速、robots 判定、PSA 和 eBay 客户端
 apps/worker         采集调度：PSA 证书核验、eBay 扫描（仅展示）、统计刷新
+apps/web            搜索页（Vercel）：卡库匹配 + 各平台链接（Brave Search API）
 db/migrations       Postgres 迁移（按文件名顺序执行）
 db/seed             卡主数据种子（未校对，verified = false）
 scripts             migrate / seed / backup
 docs                计划清单与合规规则
 ```
 
-`apps/web`（Next.js PWA）在阶段 1 后半加入。
+`apps/web` 目前是一个静态页面加一个函数，没有用框架；行情页、提醒等在阶段 1 后半再换成 Next.js。部署见 [docs/deploy.md](docs/deploy.md) 第 5 节。
 
 ## worker
 

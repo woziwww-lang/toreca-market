@@ -6,7 +6,7 @@
 | worker | GitHub Actions（`worker.yml`） | 每 15 分钟跑一轮到期任务 |
 | 备份 | GitHub Actions（`backup.yml`）+ Cloudflare R2 | 每天 03:30（日本时间）pg_dump 到 R2，保留 30 天 |
 | 恢复演练 | GitHub Actions（`restore-check.yml`） | 每月 2 日把最新备份恢复进临时库，核对行数 |
-| 网页（以后） | Vercel Hobby | 仅限个人非商业用途 |
+| 搜索页 | Vercel Hobby（`apps/web`） | 卡库匹配 + 各平台链接；仅限个人非商业用途 |
 
 公开仓库的 Actions 用标准 runner 免费。各家的额度会变，以官网为准。
 
@@ -60,6 +60,29 @@ select count(*) from watch;  -- 7
 4. Actions → restore-check → Run workflow，确认 Summary 里的行数和 Neon 一致。
 
 之后全部自动运行；任务失败时 Actions 会发邮件通知。
+
+## 5. 搜索页（Vercel）
+
+`apps/web` 是一个静态页面加一个函数 `api/search.ts`：
+
+- 卡库：在 Neon 的 `card` / `card_alias` 里匹配卡号、卡名、别名，带出各规格的行情统计。
+- 各平台：用 Brave Search API 查一次全网，再按 `BRAVE_SITES`（默认 メルカリ、ヤフオク）各查一次，按域名分组。
+  メルカリ、ヤフオク 只拿搜索引擎收录的内容，服务器不访问这两个平台。结果不存库、不缓存。
+
+Vercel 项目的 Root Directory 是 `apps/web`，构建设置在 `apps/web/vercel.json`。
+环境变量在 Vercel 项目 Settings → Environment Variables 里填（GitHub Secrets 读不到）：
+
+| 变量 | 值 | 没有时 |
+| --- | --- | --- |
+| `ACCESS_TOKEN` | 自己定一个长一点的口令，页面第一次打开时输入 | 接口拒绝所有请求 |
+| `DATABASE_URL` | Neon 连接串，建议用 pooled（主机名带 `-pooler`） | 卡库不查；Brave 也不查（没法记额度） |
+| `BRAVE_API_KEY` | Brave Search API 的 key | 只查卡库 |
+| `BRAVE_MONTHLY_LIMIT` | 可选，默认 950 | — |
+| `BRAVE_SITES` | 可选，逗号分隔的域名，最多 4 个 | 默认 `jp.mercari.com,auctions.yahoo.co.jp` |
+
+每次搜索用 1 + 站点数 次 Brave 查询（默认 3 次），记在 `api_usage`（`source = 'brave'`）。
+Brave 每月送 5 美元额度，约 1,000 次；超出会从绑定的卡扣费，所以上限默认留了余量。
+改了环境变量要重新部署一次才生效（Deployments → 最新一次 → Redeploy）。
 
 ## 注意
 

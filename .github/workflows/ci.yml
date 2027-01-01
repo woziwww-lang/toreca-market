@@ -57,6 +57,8 @@ jobs:
             grep -E "^not ok|error:|ERROR" /tmp/it.log | head -20 | sed 's/^/::error::/'
             exit 1
           }
+      - name: web integration tests
+        run: pnpm --filter @toreca/web test:integration
       # 冒烟测试：和 worker.yml 一样的 --once 启动方式；没有 API 凭证时 PSA、eBay 跳过，统计照常刷新
       - name: worker --once smoke test
         run: |

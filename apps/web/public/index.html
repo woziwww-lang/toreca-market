@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>卡牌搜索</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f5f2;
+    --card: #ffffff;
+    --text: #1c1b19;
+    --muted: #6b6860;
+    --line: #e4e1da;
+    --accent: #2f6f5e;
+    --accent-soft: #e3efe9;
+    --warn: #9a5b13;
+    --warn-soft: #f7ecdc;
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413;
+      --card: #1e1d1b;
+      --text: #ecebe7;
+      --muted: #9c9990;
+      --line: #32302c;
+      --accent: #7cc3ac;
+      --accent-soft: #1f3530;
+      --warn: #e2b36b;
+      --warn-soft: #3a2e1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  main { max-width: 720px; margin: 0 auto; padding: 16px 14px 48px; }
+  h1 { font-size: 20px; margin: 4px 0 12px; letter-spacing: .02em; }
+  h2 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); font-weight: 600; }
+  form.search { display: flex; gap: 8px; position: sticky; top: 0; padding: 8px 0; background: var(--bg); z-index: 2; }
+  input[type=search], input[type=password] {
+    flex: 1; min-width: 0; font-size: 16px; padding: 11px 12px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text);
+  }
+  button {
+    font-size: 15px; padding: 0 16px; border-radius: var(--radius); border: 0;
+    background: var(--accent); color: #fff; font-weight: 600; min-height: 44px;
+  }
+  @media (prefers-color-scheme: dark) { button { color: #0f1a17; } }
+  button.link { background: none; color: var(--accent); padding: 0; min-height: 0; font-weight: 500; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .notice { background: var(--warn-soft); color: var(--warn); border-radius: var(--radius); padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+  .row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .card-no { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--muted); }
+  .badge { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  th, td { text-align: right; padding: 5px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+  tr.wanted td { background: var(--accent-soft); }
+  .scroll { overflow-x: auto; }
+  .group summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+  .group summary::-webkit-details-marker { display: none; }
+  .item { padding: 10px 0; border-top: 1px solid var(--line); }
+  .item:first-of-type { border-top: 0; }
+  .item a { color: var(--text); text-decoration: none; font-weight: 500; word-break: break-word; }
+  .item a:active { opacity: .6; }
+  .item .snippet { color: var(--muted); font-size: 13px; margin-top: 2px; word-break: break-word; }
+  .price { font-weight: 600; color: var(--accent); }
+  .hidden { display: none; }
+  .spinner { color: var(--muted); padding: 16px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>卡牌搜索</h1>
+
+  <section id="token-panel" class="panel hidden">
+    <div class="muted" style="margin-bottom:8px">第一次使用请输入访问口令（Vercel 里设置的 ACCESS_TOKEN），只保存在这台设备上。</div>
+    <form id="token-form" class="row" style="flex-wrap:nowrap">
+      <input id="token-input" type="password" autocomplete="current-password" placeholder="访问口令" required>
+      <button type="submit">保存</button>
+    </form>
+  </section>
+
+  <form id="search-form" class="search">
+    <input id="q" type="search" name="q" enterkeyhint="search" autocomplete="off"
+           placeholder="卡名、卡号或别名，如 斑鳩 SP PSA10" minlength="2" maxlength="100" required>
+    <button type="submit">搜索</button>
+  </form>
+  <div class="row muted" style="justify-content:space-between">
+    <span id="status"></span>
+    <button id="change-token" class="link hidden" type="button">换口令</button>
+  </div>
+
+  <div id="results"></div>
+</main>
+
+<script>
+(() => {
+  const TOKEN_KEY = 'toreca.accessToken';
+  let memoryToken = '';
+  const $ = (id) => document.getElementById(id);
+
+  function readToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || memoryToken; } catch { return memoryToken; }
+  }
+  function writeToken(v) {
+    memoryToken = v;
+    try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {}
+  }
+  function showTokenPanel(show) {
+    $('token-panel').classList.toggle('hidden', !show);
+    $('change-token').classList.toggle('hidden', show);
+    if (show) $('token-input').focus();
+  }
+
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') node.className = v;
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+  const yen = (n) => (n === null || n === undefined ? '—' : '¥' + Number(n).toLocaleString('ja-JP'));
+  const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
+  const day = (s) => { if (!s) return '—'; const d = new Date(s); return isNaN(d) ? '—' : d.toLocaleDateString('ja-JP'); };
+
+  const VARIANT = {
+    FOIL_SIGNATURE: '箔签', AUTOGRAPH: '直筆サイン', FOIL: '箔押し',
+    PARALLEL: 'パラレル', TOP_PRIZE: '上位賞', TWO_LOSS_AWARD: '2敗賞',
+  };
+
+  function renderCards(section) {
+    const wrap = el('section', {}, el('h2', {}, '卡库'));
+    if (section.status !== 'ok') {
+      wrap.append(el('div', { class: 'notice' }, '卡库没查：' + (section.reason || section.status)));
+      return wrap;
+    }
+    if (section.cards.length === 0) {
+      wrap.append(el('div', { class: 'muted' }, '卡库里没有匹配的卡（卡库目前只收录了关注的卡）。'));
+      return wrap;
+    }
+    for (const c of section.cards) {
+      const rows = c.skus.map((s) => el('tr', { class: s.wanted ? 'wanted' : null },
+        el('td', {}, s.grader === 'RAW' ? '素卡' : `${s.grader} ${s.grade ?? ''}`),
+        el('td', {}, yen(s.sold_median_90d)),
+        el('td', {}, s.sold_n_90d),
+        el('td', {}, s.last_sold_price ? `${yen(s.last_sold_price)} · ${day(s.last_sold_at)}` : '—'),
+        el('td', {}, yen(s.ask_min)),
+        el('td', {}, s.n_active),
+      ));
+      wrap.append(el('div', { class: 'panel' },
+        el('div', { class: 'row' },
+          el('span', { class: 'card-no' }, c.card_no),
+          c.rarity ? el('span', { class: 'badge' }, c.rarity) : null,
+          c.variant ? el('span', { class: 'badge' }, VARIANT[c.variant] || c.variant) : null,
+          c.verified ? null : el('span', { class: 'badge warn' }, '未校对'),
+        ),
+        el('div', { style: 'font-weight:600;margin-top:2px' }, c.name_ja),
+        c.name_zh ? el('div', { class: 'muted' }, c.name_zh) : null,
+        el('div', { class: 'scroll' }, el('table', {},
+          el('thead', {}, el('tr', {},
+            el('th', {}, '规格'), el('th', {}, '90天成交中位'), el('th', {}, '成交数'),
+            el('th', {}, '最近成交'), el('th', {}, '在售最低'), el('th', {}, '在售'),
+          )),
+          el('tbody', {}, rows),
+        )),
+      ));
+    }
+    return wrap;
+  }
+
+  function renderWeb(section) {
+    const wrap = el('section', {}, el('h2', {}, '各平台（搜索引擎收录）'));
+    if (section.status === 'skipped' || (section.status === 'error' && !section.groups)) {
+      wrap.append(el('div', { class: 'notice' }, '网页搜索没查：' + (section.reason || (section.errors || []).join('；') || section.status)));
+      return wrap;
+    }
+    wrap.append(el('div', { class: 'muted', style: 'margin-bottom:8px' },
+      '结果来自搜索引擎，可能滞后几小时到几天，已售出的也会出现；价格以点开的页面为准。',
+      section.usage ? ` 本月已用 ${section.usage.used}/${section.usage.limit} 次。` : ''));
+    if (section.errors && section.errors.length) {
+      wrap.append(el('div', { class: 'notice' }, `有 ${section.errors.length} 个查询失败：${section.errors.join('；')}`));
+    }
+    if (!section.groups.length) {
+      wrap.append(el('div', { class: 'muted' }, '没有找到结果，试试换个写法（卡号、角色名、稀有度）。'));
+      return wrap;
+    }
+    for (const g of section.groups) {
+      const items = g.items.map((it) => {
+        const href = safeUrl(it.url);
+        return el('div', { class: 'item' },
+          href ? el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, it.title || it.url) : el('span', {}, it.title),
+          el('div', { class: 'row', style: 'margin-top:2px' },
+            it.price_jpy ? el('span', { class: 'price' }, yen(it.price_jpy)) : null,
+            it.age ? el('span', { class: 'muted' }, day(it.age)) : null,
+          ),
+          it.snippet ? el('div', { class: 'snippet' }, it.snippet) : null,
+        );
+      });
+      wrap.append(el('details', { class: 'panel group', open: true },
+        el('summary', {}, el('span', {}, g.label), el('span', { class: 'muted' }, `${g.items.length} 条`)),
+        items,
+      ));
+    }
+    return wrap;
+  }
+
+  let controller = null;
+  async function search(q) {
+    const token = readToken();
+    if (!token) { showTokenPanel(true); $('status').textContent = '先输入访问口令'; return; }
+    controller?.abort();
+    controller = new AbortController();
+    const results = $('results');
+    results.replaceChildren(el('div', { class: 'spinner' }, '搜索中…'));
+    $('status').textContent = '';
+    const url = new URL(location.href);
+    url.searchParams.set('q', q);
+    history.replaceState(null, '', url);
+    try {
+      const res = await fetch('/api/search?q=' + encodeURIComponent(q), {
+        headers: { 'x-access-token': token },
+        signal: controller.signal,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401) { writeToken(''); showTokenPanel(true); }
+      if (!res.ok) { results.replaceChildren(el('div', { class: 'notice' }, body.error || `出错了（${res.status}）`)); return; }
+      const grade = body.grade ? `，评级 ${body.grade.grader} ${body.grade.grade}` : '';
+      $('status').textContent = `「${body.query}」${grade}`;
+      results.replaceChildren(renderCards(body.cards), renderWeb(body.web));
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      results.replaceChildren(el('div', { class: 'notice' }, '网络出错：' + e.message));
+    }
+  }
+
+  $('token-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('token-input').value.trim();
+    if (!v) return;
+    writeToken(v);
+    $('token-input').value = '';
+    showTokenPanel(false);
+    const q = $('q').value.trim();
+    if (q.length >= 2) search(q); else $('q').focus();
+  });
+  $('change-token').addEventListener('click', () => { writeToken(''); showTokenPanel(true); });
+  $('search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = $('q').value.trim();
+    if (q.length >= 2) { $('q').blur(); search(q); }
+  });
+
+  const initial = new URL(location.href).searchParams.get('q');
+  if (!readToken()) showTokenPanel(true);
+  else $('change-token').classList.remove('hidden');
+  if (initial) { $('q').value = initial; if (readToken()) search(initial); }
+})();
+</script>
+</body>
+</html>
