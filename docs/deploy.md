@@ -12,10 +12,17 @@
 
 ## 1. Neon
 
-1. 注册 neon.com，新建项目。Postgres 版本选 **16**，区域选离日本最近的。
-2. 在 Connect 里复制 **直连**连接串（主机名里不带 `-pooler` 的那个），形如
-   `postgresql://user:pass@ep-xxx.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require`。
-   worker 会自动去掉 node-postgres 不认的 `channel_binding`，psql 和 pg_dump 照常使用。
+已建好的项目：`small-dust-62232719`，Postgres **18**，区域 AWS Asia Pacific 1（新加坡，Neon 没有东京），默认分支 `production`，数据库 `neondb`。
+控制台：https://console.neon.tech/app/projects/small-dust-62232719/
+
+2027-01-01 已通过 Neon 连接器在 `production` 上执行 `0001_init.sql`、`0002_worker.sql` 和全部种子，并写入了 `schema_migrations`，
+所以 `migrate.sh` 之后只会执行新的迁移。结果和 CI 里用同一批文件建的库逐项一致（列定义、约束和索引数量、卡主数据和别名的 md5）。
+
+本地开发、CI、恢复演练都用 Postgres 18，和生产保持同一主版本。
+
+连接串：控制台 → Connect，**关掉 Connection pooling**，复制直连串（主机名里不带 `-pooler`），形如
+`postgresql://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`。
+worker 会自动去掉 node-postgres 不认的 `channel_binding`，psql 和 pg_dump 照常使用。连接串里有密码，只放进 GitHub Secrets，不要贴到聊天、issue 或日志里。
 
 ## 2. Cloudflare R2
 
@@ -38,13 +45,15 @@
 
 ## 4. 第一次运行
 
-1. Actions → worker → Run workflow，勾选「导入卡主数据种子」，运行。会依次执行迁移、种子、一轮任务。
+1. Actions → worker → Run workflow（表和种子已经在 Neon 上，不用勾「导入卡主数据种子」；勾了也没关系，种子可重复执行）。
 2. 在 Neon 的 SQL Editor 里确认：
 
 ```sql
 select job, last_run_at, last_ok_at, last_error from job_state;
 select source, day, calls from api_usage order by day desc;
-select count(*) from card;
+select count(*) from card;   -- 11
+select count(*) from sku;    -- 23
+select count(*) from watch;  -- 7
 ```
 
 3. Actions → backup → Run workflow，手动跑一次，确认 R2 里出现 `backups/toreca-*.sql.gz`。
@@ -54,7 +63,7 @@ select count(*) from card;
 
 ## 注意
 
-- **Neon 计算量**：worker 每跑一次，数据库会多醒 5 分钟。每 15 分钟一轮约用 70 CU-hours/月。在 Neon 的 Usage 页面看用量，接近 100 就把 `worker.yml` 的 cron 改成 `*/20` 或 `*/30`。
+- **Neon 计算量**：worker 每跑一次，数据库会多醒 5 分钟。按 0.25 CU 算，每 15 分钟一轮约用 70 CU-hours/月（免费额度 100）。项目默认自动伸缩上限是 2 CU，负载高时会按更高的 CU 计；想封顶可以在 Branches → production → Compute 里把上限改成 0.25。在 Neon 的 Usage 页面看用量，接近 100 就把 `worker.yml` 的 cron 改成 `*/20` 或 `*/30`。
 - **60 天无活动会停用定时任务**：公开仓库 60 天没有提交，GitHub 会自动停用定时工作流。收到邮件后在 Actions 页面重新启用，或推一个提交。
 - **日志是公开的**：worker 只打印计数和任务名，不要在日志里打印商品明细或扩展数据。
 - **定时不精确**：GitHub 的定时任务高峰期会延迟几分钟；worker 对到期判断留了 3 分钟余量。

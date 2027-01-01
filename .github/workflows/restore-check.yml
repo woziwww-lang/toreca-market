@@ -16,7 +16,8 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        # 恢复目标的主版本要和生产库（Neon，18）一致
+        image: postgres:18
         env:
           POSTGRES_USER: restore
           POSTGRES_PASSWORD: restore
@@ -45,5 +46,18 @@ jobs:
           fi
       - if: steps.check.outputs.ready == 'true'
         uses: actions/checkout@v4
+      # pg_dump 18 导出的 SQL 带 \restrict 等新指令，psql 要用同一主版本
+      - if: steps.check.outputs.ready == 'true'
+        name: match psql to server version
+        run: |
+          server_major=$(( $(psql "$RESTORE_DATABASE_URL" -tAc "show server_version_num") / 10000 ))
+          client_major=$(psql --version | grep -oE '[0-9]+' | head -1)
+          echo "server=$server_major client=$client_major"
+          if [ "$client_major" -lt "$server_major" ]; then
+            sudo apt-get install -y -q postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y -q "postgresql-client-$server_major"
+            echo "/usr/lib/postgresql/$server_major/bin" >> "$GITHUB_PATH"
+          fi
       - if: steps.check.outputs.ready == 'true'
         run: bash scripts/restore-check.sh

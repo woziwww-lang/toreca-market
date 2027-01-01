@@ -23,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # 和 Neon 生产库同一主版本
+        image: postgres:18
         env:
           POSTGRES_USER: toreca
           POSTGRES_PASSWORD: toreca
