@@ -1,11 +1,14 @@
-// worker 入口：每 30 秒看一次哪些任务到期，按顺序跑，结果写进 job_state。
+// worker 入口。
+//   node src/main.ts          常驻：每 30 秒看一次哪些任务到期
+//   node src/main.ts --once   跑一轮到期任务后退出（GitHub Actions 定时任务用），有任务失败时退出码为 1
 // 缺少某个 API 的凭证时，对应任务直接跳过。
 
 import { createPgDb } from './db.ts';
 import { runEbaySweep, runPsaCerts, runRefreshStats } from './jobs.ts';
 import type { JobContext, Log } from './jobs.ts';
 import { loadJobStates, recordJobRun } from './repo.ts';
-import { DEFAULT_JOBS, dueJobs } from './scheduler.ts';
+import { runDue } from './runner.ts';
+import { DEFAULT_JOBS, MINUTE } from './scheduler.ts';
 
 const log: Log = {
   info: (msg, data) => console.log(JSON.stringify({ level: 'info', msg, ...data, at: new Date().toISOString() })),
@@ -13,10 +16,12 @@ const log: Log = {
 };
 
 const env = process.env;
+const once = process.argv.includes('--once');
 const databaseUrl = env['DATABASE_URL'];
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 
-const sweepQueries = (env['EBAY_SWEEP_QUERIES'] ?? 'lycee overture psa|fusion world energy marker psa')
+// 空字符串也当作没设置（GitHub Actions 里未定义的变量会传成空字符串）
+const sweepQueries = (env['EBAY_SWEEP_QUERIES'] || 'lycee overture psa|fusion world energy marker psa')
   .split('|')
   .map((s) => s.trim())
   .filter(Boolean);
@@ -34,7 +39,11 @@ const runners: Record<string, () => Promise<unknown>> = {
     const clientId = env['EBAY_CLIENT_ID'];
     const clientSecret = env['EBAY_CLIENT_SECRET'];
     if (!clientId || !clientSecret) return { skipped: 'EBAY credentials not set' };
-    return runEbaySweep(ctx, { clientId, clientSecret, marketplaceId: env['EBAY_MARKETPLACE_ID'] }, sweepQueries);
+    return runEbaySweep(
+      ctx,
+      { clientId, clientSecret, marketplaceId: env['EBAY_MARKETPLACE_ID'] || undefined },
+      sweepQueries,
+    );
   },
   'refresh-stats': () => runRefreshStats(ctx),
 };
@@ -47,22 +56,26 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-log.info('worker started', { jobs: DEFAULT_JOBS.map((j) => j.name) });
-while (!stopping) {
-  const due = dueJobs(DEFAULT_JOBS, await loadJobStates(db), new Date());
-  for (const name of due) {
-    if (stopping) break;
-    const started = new Date();
-    try {
-      const result = await runners[name]?.();
-      await recordJobRun(db, name, started);
-      log.info('job ok', { job: name, ms: Date.now() - started.getTime(), result: result ?? null });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      await recordJobRun(db, name, started, message);
-      log.warn('job failed', { job: name, error: message });
-    }
+const options = {
+  specs: DEFAULT_JOBS,
+  loadStates: () => loadJobStates(db),
+  record: (job: string, startedAt: Date, error?: string) => recordJobRun(db, job, startedAt, error),
+  runners,
+  now: () => new Date(),
+  log,
+  shouldStop: () => stopping,
+};
+
+if (once) {
+  const { ran, failed } = await runDue({ ...options, graceMs: 3 * MINUTE });
+  log.info('once done', { ran, failed });
+  await db.close();
+  process.exitCode = failed.length > 0 ? 1 : 0;
+} else {
+  log.info('worker started', { jobs: DEFAULT_JOBS.map((j) => j.name) });
+  while (!stopping) {
+    await runDue(options);
+    await new Promise((r) => setTimeout(r, 30_000));
   }
-  await new Promise((r) => setTimeout(r, 30_000));
+  await db.close();
 }
-await db.close();

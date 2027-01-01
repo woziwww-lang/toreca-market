@@ -1,0 +1,54 @@
+name: backup
+
+# 每天 03:30（日本时间）备份到 R2，保留 30 天
+on:
+  schedule:
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: github.repository == 'woziwww-lang/toreca-market'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - id: check
+        run: |
+          for v in DATABASE_URL R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::notice::还没设置 $v secret，跳过备份"
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      # pg_dump 的主版本不能低于数据库；不够新就从 PostgreSQL 官方源装对应版本
+      - if: steps.check.outputs.ready == 'true'
+        name: match pg_dump to server version
+        run: |
+          server_major=$(( $(psql "$DATABASE_URL" -tAc "show server_version_num") / 10000 ))
+          client_major=$(pg_dump --version | grep -oE '[0-9]+' | head -1)
+          echo "server=$server_major client=$client_major"
+          if [ "$client_major" -lt "$server_major" ]; then
+            sudo apt-get install -y -q postgresql-common
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y -q "postgresql-client-$server_major"
+            echo "PG_DUMP=/usr/lib/postgresql/$server_major/bin/pg_dump" >> "$GITHUB_ENV"
+          fi
+      - if: steps.check.outputs.ready == 'true'
+        run: bash scripts/backup.sh

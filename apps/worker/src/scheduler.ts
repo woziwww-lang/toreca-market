@@ -6,16 +6,19 @@ export interface JobSpec {
   intervalMs: number;
 }
 
+// graceMs：提前多少毫秒也算到期。GitHub Actions 的定时任务触发时间会有几分钟误差，
+// 不留余量的话，间隔 15 分钟的任务可能因为「只过了 14 分 50 秒」被跳过一整轮。
 export function dueJobs(
   specs: readonly JobSpec[],
   states: ReadonlyArray<{ job: string; lastRunAt?: Date }>,
   now: Date,
+  graceMs = 0,
 ): string[] {
   const last = new Map(states.map((s) => [s.job, s.lastRunAt]));
   return specs
     .filter((s) => {
       const t = last.get(s.name);
-      return t === undefined || now.getTime() - t.getTime() >= s.intervalMs;
+      return t === undefined || now.getTime() - t.getTime() >= s.intervalMs - graceMs;
     })
     .map((s) => s.name);
 }

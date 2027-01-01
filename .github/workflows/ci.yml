@@ -56,3 +56,10 @@ jobs:
             grep -E "^not ok|error:|ERROR" /tmp/it.log | head -20 | sed 's/^/::error::/'
             exit 1
           }
+      # 冒烟测试：和 worker.yml 一样的 --once 启动方式；没有 API 凭证时 PSA、eBay 跳过，统计照常刷新
+      - name: worker --once smoke test
+        run: |
+          node apps/worker/src/main.ts --once
+          n=$(psql "$DATABASE_URL" -tAc "select count(*) from job_state where job in ('psa-certs','ebay-sweep','refresh-stats') and last_error is null")
+          test "$n" = "3" || { echo "::error::expected 3 job_state rows, got $n"; exit 1; }
+      - run: bash -n scripts/backup.sh && bash -n scripts/restore-check.sh

@@ -1,0 +1,61 @@
+name: worker
+
+# 每 15 分钟跑一轮到期任务（PSA 证书 10 分钟、eBay 扫描 15 分钟、统计刷新 60 分钟）。
+# 仓库是 public：日志任何人都能看到，worker 只打印计数，密钥由 GitHub 自动打码。
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "导入卡主数据种子（首次部署时勾选；可重复执行）"
+        type: boolean
+        default: false
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: github.repository == 'woziwww-lang/toreca-market'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PSA_API_TOKEN: ${{ secrets.PSA_API_TOKEN }}
+      EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+      EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+      EBAY_MARKETPLACE_ID: ${{ vars.EBAY_MARKETPLACE_ID }}
+      EBAY_SWEEP_QUERIES: ${{ vars.EBAY_SWEEP_QUERIES }}
+    steps:
+      - id: check
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice::还没设置 DATABASE_URL secret，跳过本次运行"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/checkout@v4
+      - if: steps.check.outputs.ready == 'true'
+        uses: pnpm/action-setup@v4
+      - if: steps.check.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - if: steps.check.outputs.ready == 'true'
+        run: pnpm install --no-frozen-lockfile --filter @toreca/worker...
+      - if: steps.check.outputs.ready == 'true'
+        name: migrate
+        run: bash scripts/migrate.sh
+      - if: steps.check.outputs.ready == 'true' && inputs.seed
+        name: seed
+        run: bash scripts/seed.sh
+      - if: steps.check.outputs.ready == 'true'
+        name: run due jobs once
+        run: node apps/worker/src/main.ts --once

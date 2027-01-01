@@ -10,7 +10,8 @@
 - [ ] 查遊々亭、駿河屋、カードラッシュ 有没有 PSA リセ 4.0 在售；发合作咨询
 - [x] 搭 monorepo、数据库 schema、CI、备份脚本
 - [ ] 本地 `pnpm install` 并提交 `pnpm-lock.yaml`，CI 改用 `--frozen-lockfile`
-- [ ] 开 R2 bucket，配置每晚备份的定时任务
+- [x] 备份、恢复演练的脚本和定时工作流（`backup.yml`、`restore-check.yml`）
+- [ ] 开 Neon 项目和 R2 bucket，填 GitHub Secrets，手动跑第一次（见 [deploy.md](deploy.md)）
 
 ## 阶段 1 · 自用 MVP（第 2–6 周）
 
@@ -21,7 +22,7 @@
   - [x] worker：调度（进程内循环 + `job_state`，暂不用 pg-boss）、PSA 证书任务、eBay 扫描任务、统计刷新
   - [x] 日配额持久化到 `api_usage`，跨重启不超额
   - [ ] R2 原始快照（B 级公开页 adapter 上线时一起做，eBay 不存快照）
-  - [ ] 部署：VPS 上的 Docker Compose（Postgres + worker）
+  - [x] 部署方式：Neon + GitHub Actions 定时运行 `--once`（改用免费档，替代原计划的 VPS）
 - [ ] 第 3 周：手动成交录入和 CSV 导入；遊々亭 与卡店 adapter
 - [ ] 第 4 周：只读扩展（先做メルカリ）；规则解析、LLM 抽取和 500 条标注评测集、证书核验、审核队列
   - [x] `@toreca/core`：标题解析、自动入库规则、易混淆用例测试

@@ -5,6 +5,7 @@ PSA 评级卡行情与上新/降价提醒，先只给自己用。第一版覆盖
 - 推进计划：[二手卡牌行情平台 落地推进计划](https://claude.ai/artifact/4gRGCytZddMYC45eYNSKUK)
 - 推进清单：[docs/roadmap.md](docs/roadmap.md)
 - 合规硬规则：[docs/compliance.md](docs/compliance.md)（写代码前必读）
+- 部署（Neon + GitHub Actions + R2，全部免费档）：[docs/deploy.md](docs/deploy.md)
 
 ## 目录
 
@@ -33,7 +34,8 @@ docs                计划清单与合规规则
 日配额记在 `api_usage`（UTC 日），进程重启也不会超额。缺少某个 API 的凭证时，对应任务直接跳过。
 
 ```bash
-pnpm --filter @toreca/worker start
+pnpm --filter @toreca/worker start              # 常驻
+node apps/worker/src/main.ts --once             # 跑一轮就退出（GitHub Actions 定时任务用）
 ```
 
 ## 本地开发
@@ -60,11 +62,4 @@ pnpm --filter @toreca/worker test:integration   # 需要 DATABASE_URL，且已 m
 - 自动入库只认两种情况：PSA 证书核验通过；或「卡号精确 + 评级解析成功 + 没有冲突」。其余进人工审核，规则不猜。
 - eBay 数据只展示，类型上就和进价格表的 `ListingDraft` 分开，数据库也单独存 `ebay_listing`。
 - 成交时间存区间（`sold_at_min` ~ `sold_at_max`），扩展数据的误差没有上限。
-- 卡主数据和审核标签无法重建：每晚 `scripts/backup.sh` 备份到 R2，保留 30 天，每月做一次恢复演练。
-
-## 恢复演练
-
-```bash
-aws s3 cp s3://$R2_BUCKET/backups/<文件名> - --endpoint-url $R2_ENDPOINT | gunzip | psql "$RESTORE_DATABASE_URL"
-psql "$RESTORE_DATABASE_URL" -c "select count(*) from card" -c "select count(*) from review_label"
-```
+- 卡主数据和审核标签无法重建：每晚 `scripts/backup.sh` 备份到 R2，保留 30 天；每月 `scripts/restore-check.sh` 自动做一次恢复演练（见 [docs/deploy.md](docs/deploy.md)）。

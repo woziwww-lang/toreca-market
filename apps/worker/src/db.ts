@@ -12,7 +12,7 @@ export async function createPgDb(connectionString: string): Promise<ClosableDb> 
   const { default: pg } = await import('pg');
   // numeric 默认返回字符串；grade 这类小数字段转成 number
   pg.types.setTypeParser(1700, (v: string) => Number(v));
-  const pool = new pg.Pool({ connectionString, max: 4 });
+  const pool = new pg.Pool({ connectionString: forNodePg(connectionString), max: 4 });
   return {
     async query<T>(sql: string, params: unknown[] = []) {
       const res = await pool.query(sql, params);
@@ -22,4 +22,16 @@ export async function createPgDb(connectionString: string): Promise<ClosableDb> 
       await pool.end();
     },
   };
+}
+
+// Neon 控制台给的连接串带 channel_binding=require。psql 认这个参数，node-postgres 的
+// 连接串解析不一定认，去掉它；TLS 仍由 sslmode 控制。
+export function forNodePg(connectionString: string): string {
+  try {
+    const url = new URL(connectionString);
+    url.searchParams.delete('channel_binding');
+    return url.toString();
+  } catch {
+    return connectionString;
+  }
 }
