@@ -23,3 +23,11 @@ test('日配额：超出返回 false，UTC 跨日重置', () => {
   assert.equal(q.remaining, 2);
   assert.equal(q.tryUse(), true);
 });
+
+test('日配额：从数据库带入当天已用次数', () => {
+  const q = new DailyQuota({ limit: 90, used: 89 });
+  assert.equal(q.remaining, 1);
+  assert.equal(q.tryUse(), true);
+  assert.equal(q.tryUse(), false);
+  assert.equal(q.used, 90);
+});

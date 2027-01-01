@@ -11,13 +11,30 @@ PSA 评级卡行情与上新/降价提醒，先只给自己用。第一版覆盖
 ```
 packages/core       标题解析、自动入库规则、统计（MAD、经验贝叶斯）、证书去重
 packages/adapters   数据源接口、限速、robots 判定、PSA 和 eBay 客户端
+apps/worker         采集调度：PSA 证书核验、eBay 扫描（仅展示）、统计刷新
 db/migrations       Postgres 迁移（按文件名顺序执行）
 db/seed             卡主数据种子（未校对，verified = false）
 scripts             migrate / seed / backup
 docs                计划清单与合规规则
 ```
 
-`apps/web`（Next.js PWA）和 `apps/worker`（采集调度）在阶段 1 加入。
+`apps/web`（Next.js PWA）在阶段 1 后半加入。
+
+## worker
+
+每 30 秒检查一次哪些任务到期，按顺序执行，结果写进 `job_state`，重启后按上次运行时间续上。
+
+| 任务 | 间隔 | 做什么 |
+| --- | --- | --- |
+| `psa-certs` | 10 分钟 | 查还没核验的证书号；标签的 CardNumber 和 Variety 精确对上才归卡，并把非打包商品自动入库 |
+| `ebay-sweep` | 15 分钟 | 按上架时间扫描，只写 `ebay_listing`；超过 6 小时的删除 |
+| `refresh-stats` | 60 分钟 | 刷新 `sku_stats` |
+
+日配额记在 `api_usage`（UTC 日），进程重启也不会超额。缺少某个 API 的凭证时，对应任务直接跳过。
+
+```bash
+pnpm --filter @toreca/worker start
+```
 
 ## 本地开发
 
@@ -32,7 +49,10 @@ pnpm db:migrate
 pnpm db:seed
 pnpm test
 pnpm typecheck
+pnpm --filter @toreca/worker test:integration   # 需要 DATABASE_URL，且已 migrate + seed
 ```
+
+没装 node 依赖时，集成测试也可以用本机 `psql` 跑：`TEST_DB_DRIVER=psql`。
 
 ## 设计要点
 

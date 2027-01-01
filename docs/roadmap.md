@@ -18,7 +18,10 @@
   - [x] `@toreca/adapters`：`SourceAdapter` 接口、令牌桶、日配额、robots 判定
   - [x] PSA 证书客户端（字段名待用真实响应校正）
   - [x] eBay Browse 客户端（仅展示类型、6 小时过滤）
-  - [ ] worker：pg-boss 调度、R2 快照、写库
+  - [x] worker：调度（进程内循环 + `job_state`，暂不用 pg-boss）、PSA 证书任务、eBay 扫描任务、统计刷新
+  - [x] 日配额持久化到 `api_usage`，跨重启不超额
+  - [ ] R2 原始快照（B 级公开页 adapter 上线时一起做，eBay 不存快照）
+  - [ ] 部署：VPS 上的 Docker Compose（Postgres + worker）
 - [ ] 第 3 周：手动成交录入和 CSV 导入；遊々亭 与卡店 adapter
 - [ ] 第 4 周：只读扩展（先做メルカリ）；规则解析、LLM 抽取和 500 条标注评测集、证书核验、审核队列
   - [x] `@toreca/core`：标题解析、自动入库规则、易混淆用例测试

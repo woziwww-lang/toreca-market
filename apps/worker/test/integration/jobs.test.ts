@@ -1,0 +1,162 @@
+// 针对真实 Postgres 的集成测试（需要先跑 migrate 和 seed）。
+// 外部 API 用假的 fetch 代替，不访问网络。没有 DATABASE_URL 时整体跳过。
+
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { ClosableDb } from '../../src/db.ts';
+import { runEbaySweep, runPsaCerts, runRefreshStats } from '../../src/jobs.ts';
+import type { JobContext } from '../../src/jobs.ts';
+import { loadJobStates, recordJobRun } from '../../src/repo.ts';
+import { openTestDb } from '../support/test-db.ts';
+
+const url = process.env['DATABASE_URL'];
+const skip = url ? false : 'DATABASE_URL not set';
+let db: ClosableDb;
+const NOW = new Date('2027-01-04T01:00:00Z');
+const silent = { info() {}, warn() {} };
+
+before(async () => {
+  if (!url) return;
+  db = await openTestDb(url);
+  await cleanup();
+});
+
+after(async () => {
+  if (!url) return;
+  await cleanup();
+  await db.close();
+});
+
+async function cleanup() {
+  await db.query(`delete from listing where source_item_id like 'itest-%'`);
+  await db.query(`delete from cert where cert_no like '99000000%'`);
+  await db.query(`delete from ebay_listing where item_id like 'itest-%'`);
+  await db.query(`delete from api_usage where day = '2027-01-04'`);
+  await db.query(`delete from job_state where job like 'itest-%'`);
+}
+
+function ctx(fetch: JobContext['fetch']): JobContext {
+  return { db, now: () => NOW, log: silent, fetch };
+}
+
+async function insertListing(itemId: string, certNo: string, isBundle = false) {
+  await db.query(
+    `insert into listing (source, source_item_id, collected_via, url, title, price, price_jpy, status, first_seen, last_seen, cert_no, cert_grader, is_bundle)
+     values ('yuyutei', $1, 'public_page', 'https://example.test/' || $1, 'PSA10 テスト', 58500, 58500, 'active', $2, $2, $3, 'PSA', $4)`,
+    [itemId, NOW, certNo, isBundle],
+  );
+}
+
+const psaBody = (certNo: string, cardNumber: string, variety: string) =>
+  JSON.stringify({ PSACert: { CertNumber: certNo, CardNumber: cardNumber, Variety: variety, CardGrade: 'GEM MT 10', TotalPopulation: 42 } });
+
+test('PSA 任务：证书对上标签 → 存证书、归卡、商品自动入库；打包商品不归；用量计入 api_usage', { skip }, async () => {
+  await insertListing('itest-psa-1', '990000001');
+  await insertListing('itest-psa-2', '990000001', true); // 同证书的打包商品
+  await insertListing('itest-psa-3', '990000002'); // 标签对不上任何卡
+  let calls = 0;
+  const fetch: JobContext['fetch'] = async (u) => {
+    calls++;
+    const certNo = u.split('/').pop() ?? '';
+    return new Response(
+      certNo === '990000001' ? psaBody(certNo, '6408', 'NEX-SP SIGNATURE') : psaBody(certNo, '9999', 'UNKNOWN'),
+      { status: 200 },
+    );
+  };
+
+  const res = await runPsaCerts(ctx(fetch), 'TOKEN');
+  assert.deepEqual(res, { checked: 2, linked: 1 });
+  assert.equal(calls, 2);
+
+  const { rows: certs } = await db.query<{ cert_no: string; sku_id: number | null; label_text: string; pop_total: number }>(
+    `select cert_no, sku_id, label_text, pop_total from cert where cert_no like '99000000%' order by cert_no`,
+  );
+  assert.equal(certs.length, 2);
+  assert.equal(certs[0]?.label_text, '#6408 NEX-SP SIGNATURE');
+  assert.equal(certs[0]?.pop_total, 42);
+  assert.notEqual(certs[0]?.sku_id, null);
+  assert.equal(certs[1]?.sku_id, null);
+
+  const { rows: linked } = await db.query<{ source_item_id: string; match_status: string; card_no: string; grade: number }>(
+    `select l.source_item_id, l.match_status, c.card_no, s.grade
+     from listing l
+     left join listing_sku ls using (listing_id)
+     left join sku s using (sku_id)
+     left join card c using (card_id)
+     where l.source_item_id like 'itest-psa-%' order by 1`,
+  );
+  assert.deepEqual(
+    linked.map((r) => [r.source_item_id, r.match_status, r.card_no, r.grade]),
+    [
+      ['itest-psa-1', 'auto', 'LO-6408-S', 10],
+      ['itest-psa-2', 'pending', null, null],
+      ['itest-psa-3', 'pending', null, null],
+    ],
+  );
+
+  const { rows: usage } = await db.query<{ calls: number }>(`select calls from api_usage where source = 'psa' and day = '2027-01-04'`);
+  assert.equal(usage[0]?.calls, 2);
+
+  // 再跑一次：没有待查证书，不调用 API
+  assert.deepEqual(await runPsaCerts(ctx(fetch), 'TOKEN'), { checked: 0, linked: 0 });
+  assert.equal(calls, 2);
+});
+
+test('eBay 任务：写入 ebay_listing 并按标题归规格；超过 6 小时的删除；不碰 listing 和 price_point', { skip }, async () => {
+  await db.query(
+    `insert into ebay_listing (item_id, title, url, fetched_at) values ('itest-old', 'old', 'https://example.test/old', $1::timestamptz - interval '7 hours')`,
+    [NOW],
+  );
+  const { rows: before } = await db.query<{ n: number }>(`select count(*)::int as n from price_point`);
+
+  const fetch: JobContext['fetch'] = async (u) => {
+    if (u.endsWith('/oauth2/token')) return Response.json({ access_token: 'APP', expires_in: 7200 });
+    const q = new URL(u).searchParams.get('q') ?? '';
+    return Response.json({
+      itemSummaries: [
+        {
+          itemId: `itest-${q.length}`,
+          title: q.includes('lycee') ? 'PSA 10 Lycee LO-6467-K Touka Goshoin KR' : 'PSA 10 Fusion World E-99 Shenron',
+          price: { value: '150.00', currency: 'USD' },
+          itemWebUrl: `https://example.test/${q.length}`,
+        },
+      ],
+    });
+  };
+
+  const res = await runEbaySweep(ctx(fetch), { clientId: 'id', clientSecret: 's' }, ['lycee psa', 'fusion world energy marker psa']);
+  // E-99 没写版本词，不猜，不归规格
+  assert.deepEqual(res, { fetched: 2, matched: 1, purged: 1 });
+
+  const { rows } = await db.query<{ item_id: string; card_no: string | null }>(
+    `select e.item_id, c.card_no from ebay_listing e left join sku s using (sku_id) left join card c using (card_id)
+     where e.item_id like 'itest-%' order by 1`,
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.item_id, r.card_no]),
+    [
+      ['itest-30', null],
+      ['itest-9', 'LO-6467-K'],
+    ],
+  );
+
+  const { rows: after } = await db.query<{ n: number }>(`select count(*)::int as n from price_point`);
+  assert.equal(after[0]?.n, before[0]?.n, 'eBay 数据不能进价格表');
+  const { rows: usage } = await db.query<{ calls: number }>(`select calls from api_usage where source = 'ebay_browse' and day = '2027-01-04'`);
+  assert.equal(usage[0]?.calls, 2);
+});
+
+test('统计刷新与任务状态记录', { skip }, async () => {
+  await runRefreshStats(ctx(undefined));
+  await recordJobRun(db, 'itest-job', NOW);
+  await recordJobRun(db, 'itest-job', new Date(NOW.getTime() + 60_000), 'boom');
+  const state = (await loadJobStates(db)).find((s) => s.job === 'itest-job');
+  assert.equal(state?.lastRunAt?.toISOString(), '2027-01-04T01:01:00.000Z');
+  const { rows } = await db.query<{ runs: number; failures: number; last_error: string; last_ok_at: Date }>(
+    `select runs, failures, last_error, last_ok_at from job_state where job = 'itest-job'`,
+  );
+  assert.equal(rows[0]?.runs, 2);
+  assert.equal(rows[0]?.failures, 1);
+  assert.equal(rows[0]?.last_error, 'boom');
+  assert.equal(rows[0]?.last_ok_at?.toISOString(), NOW.toISOString());
+});

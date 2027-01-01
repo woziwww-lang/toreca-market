@@ -39,7 +39,20 @@ jobs:
       DATABASE_URL: postgres://toreca:toreca@localhost:5432/toreca
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --no-frozen-lockfile
       # 迁移和种子都要能重复执行
       - run: bash scripts/migrate.sh && bash scripts/migrate.sh
       - run: bash scripts/seed.sh && bash scripts/seed.sh
       - run: psql "$DATABASE_URL" -c "refresh materialized view concurrently sku_stats"
+      # 失败时把关键行写成 annotation，方便在 Checks 页直接看到原因
+      - name: worker integration tests
+        run: |
+          set -o pipefail
+          pnpm --filter @toreca/worker test:integration 2>&1 | tee /tmp/it.log || {
+            grep -E "^not ok|error:|ERROR" /tmp/it.log | head -20 | sed 's/^/::error::/'
+            exit 1
+          }

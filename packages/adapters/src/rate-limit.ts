@@ -37,16 +37,22 @@ export class TokenBucket {
 }
 
 // 按 UTC 日计数。超过上限后当天不再放行。
+// used：当天已经用掉的次数（从数据库 api_usage 读出），保证进程重启也不超额。
 export class DailyQuota {
   readonly limit: number;
-  #used = 0;
+  #used: number;
   #day: string;
   #now: Clock;
 
-  constructor(opts: { limit: number; now?: Clock }) {
+  constructor(opts: { limit: number; used?: number; now?: Clock }) {
     this.limit = opts.limit;
+    this.#used = opts.used ?? 0;
     this.#now = opts.now ?? Date.now;
     this.#day = this.#today();
+  }
+
+  get used(): number {
+    return this.#today() === this.#day ? this.#used : 0;
   }
 
   tryUse(n = 1): boolean {
