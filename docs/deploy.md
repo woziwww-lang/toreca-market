@@ -78,8 +78,15 @@ Vercel 项目 `toreca-search`（团队 morimogu）连到这个仓库，Root Dire
 
 ### 登录
 
-正式网站用 Google 登录，只放行 `ALLOWED_EMAILS` 里的邮箱，登录状态保留 90 天。4 个变量没填全时，所有数据接口一律返回 503，不会公开。
-预览网址继续由 Vercel 把门：Settings → Deployment Protection 保持默认的 **Standard Protection**，不要改成 None。
+现在（试用阶段）正式网址和预览网址都由 Vercel 把门，只有团队成员（只有你）能进：
+Settings → Deployment Protection → Vercel Authentication 选 **All Deployments**，正式环境的变量 `SITE_GUARD=vercel`。
+两样缺一不可：没有这个变量，正式网站的数据接口一律返回 503；**把保护改成 Standard 或 None，正式网站就对所有人公开了**。
+worker 每轮会用没登录的身份检查一遍，能打开就报错发邮件。
+
+#### 以后换成 Google 登录
+
+填好下面 4 个变量，只放行 `ALLOWED_EMAILS` 里的邮箱，登录状态保留 90 天。填好并确认能登录之后，删掉 `SITE_GUARD`（包括 `worker.yml` 里的那一行），
+保护改回 **Standard Protection**（预览网址仍由 Vercel 把门，不要改成 None）。4 个变量没填全时，数据接口一律返回 503，不会公开。
 
 在 [Google Cloud Console](https://console.cloud.google.com/auth/clients) 建凭证：
 
@@ -98,7 +105,8 @@ Settings → Environment Variables。GitHub Secrets 读不到，要另外填。P
 | 变量 | Production | Preview | 没有时 |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | 正式库 `small-dust-62232719` 的连接串（带 `-pooler`） | 预览库 `damp-hall-87360217` 的连接串（带 `-pooler`） | 页面能打开，数据显示「服务器还没设置完」 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 上面第 4 步的两个值 | 不填 | 正式网站全部拒绝访问 |
+| `SITE_GUARD` | `vercel`（由 Vercel 把门时） | 不填 | 又没配 Google 登录时，正式网站全部拒绝访问 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 换成 Google 登录时填，上面第 4 步的两个值 | 不填 | 同上 |
 | `AUTH_SECRET` | 随机字符串，至少 32 位：`openssl rand -base64 33` | 不填 | 同上 |
 | `ALLOWED_EMAILS` | 你的 Gmail，多个用逗号隔开 | 不填 | 同上 |
 | `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` | 同一对 | 同一对 | 通知不能用 |

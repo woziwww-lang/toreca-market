@@ -18,7 +18,7 @@ export interface GoogleConfig {
 
 export type Access =
   | { mode: 'google'; config: GoogleConfig }
-  | { mode: 'platform' } // 预览环境和本地：由 Vercel 登录保护或本机把门
+  | { mode: 'platform' } // 由 Vercel 登录保护或本机把门，代码不再查登录
   | { mode: 'closed' }; // 正式网站没配好登录：一律不放行
 
 export function readAccess(env: Env): Access {
@@ -31,7 +31,10 @@ export function readAccess(env: Env): Access {
   }
   // 明确知道是预览或本地开发才放行；认不出的环境一律当正式网站。变量只填了一半，说明想开登录但没填对，也不放行
   const partly = Boolean(clientId || clientSecret || secret || emails.length);
-  const guarded = env['VERCEL_ENV'] === 'preview' || (!env['VERCEL_ENV'] && env['NODE_ENV'] === 'development');
+  // 正式网站要交给 Vercel 把门，必须写明 SITE_GUARD=vercel，并且项目的 Deployment Protection 是 All Deployments。
+  // 程序看不到那项设置，所以 scripts/check-site.sh 每轮都从外面确认：没登录的人进不来
+  const production = env['VERCEL_ENV'] === 'production' && env['SITE_GUARD'] === 'vercel';
+  const guarded = production || env['VERCEL_ENV'] === 'preview' || (!env['VERCEL_ENV'] && env['NODE_ENV'] === 'development');
   return guarded && !partly ? { mode: 'platform' } : { mode: 'closed' };
 }
 

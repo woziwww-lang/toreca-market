@@ -66,6 +66,7 @@ jobs:
         name: check site
         env:
           SITE_URL: https://toreca-search.vercel.app
+          SITE_GUARD: vercel # 换成 Google 登录后删掉这行
         run: bash scripts/check-site.sh
       # 报到：太久没收到，Healthchecks.io 会发邮件。网址等于密码，不打印
       - if: always() && env.HAS_DB == 'true' && env.HAS_HEALTHCHECKS == 'true'

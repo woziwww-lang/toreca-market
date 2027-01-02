@@ -40,6 +40,11 @@ async function login(claims: Record<string, unknown> = {}, tamper: (u: URL) => v
 
 test('没配好登录：正式网站全部拒绝，预览由 Vercel 把门；只填一半也算没配好', async () => {
   expect(readAccess({ VERCEL_ENV: 'production' }).mode).toBe('closed');
+  expect(readAccess({ VERCEL_ENV: 'production', SITE_GUARD: 'vercel' }).mode).toBe('platform');
+  expect(readAccess({ VERCEL_ENV: 'production', SITE_GUARD: 'on' }).mode).toBe('closed'); // 写错了当没写
+  expect(readAccess({ SITE_GUARD: 'vercel' }).mode).toBe('closed');
+  expect(readAccess({ ...ENV, SITE_GUARD: 'vercel' }).mode).toBe('google'); // 配好 Google 后以它为准
+  expect(readAccess({ VERCEL_ENV: 'production', SITE_GUARD: 'vercel', GOOGLE_CLIENT_ID: 'x' }).mode).toBe('closed');
   expect(readAccess({ VERCEL_ENV: 'preview' }).mode).toBe('platform');
   expect(readAccess({ NODE_ENV: 'development' }).mode).toBe('platform');
   expect(readAccess({}).mode).toBe('closed'); // 认不出环境，不放行
