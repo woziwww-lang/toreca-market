@@ -12,8 +12,9 @@ export {
   saveSubscription,
   sendPush,
   SubscriptionInput,
+  vapidStatus,
 } from './push.ts';
-export type { PushMessage, PushSender, PushTarget, VapidConfig } from './push.ts';
+export type { PushMessage, PushSender, PushTarget, VapidConfig, VapidStatus } from './push.ts';
 export { getReadiness } from './readiness.ts';
 export type { Check, CheckId, CheckStatus, Readiness, ReadinessOptions } from './readiness.ts';
 export { listWatches } from './watches.ts';

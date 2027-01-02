@@ -36,7 +36,7 @@ test('关注列表：7 条，带版本属性和档位写法', { skip }, async ()
 });
 
 test('状态检查：一条查询拿齐', { skip }, async () => {
-  const r = await getReadiness(ctx, { braveConfigured: false, braveMonthlyLimit: 950, pushConfigured: true });
+  const r = await getReadiness(ctx, { braveConfigured: false, braveMonthlyLimit: 950, push: 'ok' as const });
   assert.notEqual(r.status, 'down');
   const database = r.checks.find((c) => c.id === 'database');
   assert.equal(database?.data?.['cards'], 11);

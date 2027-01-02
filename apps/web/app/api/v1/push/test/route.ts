@@ -12,10 +12,8 @@ const MESSAGES = { ja, zh, en };
 // 只发给当前这台设备
 export const POST = route(async (request, ctx) => {
   const { endpoint } = await readJson(request, EndpointInput);
-  const vapid = readVapid(process.env);
-  if (!vapid) throw new ServiceError('not_configured', 'VAPID keys are not set');
-  const send = await createWebPushSender(vapid);
-  const result = await sendPush(
+  const send = await createWebPushSender(readVapid(process.env));
+  const { reasons, ...result } = await sendPush(
     ctx,
     send,
     (locale) => {
@@ -24,6 +22,6 @@ export const POST = route(async (request, ctx) => {
     },
     endpoint,
   );
-  if (result.sent === 0) throw new ServiceError('unavailable', `push service refused: ${JSON.stringify(result)}`);
+  if (result.sent === 0) throw new ServiceError('unavailable', `push not delivered: ${JSON.stringify(result)} ${reasons.join('; ')}`);
   return result;
 });

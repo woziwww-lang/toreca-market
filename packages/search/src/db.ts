@@ -66,11 +66,13 @@ function isReadOnly(sql: string): boolean {
   return /^\s*(select|with)\b/i.test(sql) && !/\b(insert|update|delete)\b/i.test(sql);
 }
 
-// Neon 给的连接串带 channel_binding=require，node-postgres 不一定认，去掉；TLS 仍由 sslmode 控制
+// Neon 给的连接串带 channel_binding=require，node-postgres 不一定认，去掉。
+// sslmode=require 现在等于 verify-full（校验证书），但 pg 9 会放宽成不校验，所以直接写明。
 export function forNodePg(connectionString: string): string {
   try {
     const url = new URL(connectionString);
     url.searchParams.delete('channel_binding');
+    if (url.searchParams.get('sslmode') === 'require') url.searchParams.set('sslmode', 'verify-full');
     return url.toString();
   } catch {
     return connectionString;

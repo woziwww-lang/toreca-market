@@ -57,7 +57,7 @@
     "install3": "Open it from the Home Screen and come back here",
     "unsupported": "This browser does not support notifications.",
     "denied": "Notifications are blocked. Allow them for this app in your device settings.",
-    "notConfigured": "The server has no notification keys yet.",
+    "notConfigured": "The server’s notification keys are not set up correctly. See System status below.",
     "enable": "Turn on notifications",
     "enabled": "Notifications are on for this device.",
     "test": "Send a test notification",
@@ -85,6 +85,7 @@
     "backupDetail": "{hours, plural, =0 {Within the hour} one {# hour ago} other {# hours ago}}",
     "push": "Notifications",
     "pushDetail": "{devices, plural, one {# device} other {# devices}} registered",
+    "pushInvalid": "The two keys are not a pair, or the format is wrong. Generate a new pair and set both.",
     "version": "Version {version}",
     "previewNote": "This is a preview. Its data is separate from the live site."
   },

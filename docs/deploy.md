@@ -95,7 +95,8 @@ Settings → Environment Variables。GitHub Secrets 读不到，要另外填。P
 | `BRAVE_API_KEY` | 正式用的 key | 另一个 key | 平台结果不能用（阶段 3 起） |
 | `BRAVE_MONTHLY_LIMIT` | 950 | 50 | 默认 950 |
 
-VAPID 密钥在自己电脑上生成：`npx web-push generate-vapid-keys`。换掉它，所有设备都要重新开启通知。
+VAPID 密钥在自己电脑上生成：`npx web-push generate-vapid-keys`。公钥和私钥必须来自同一次生成，填的时候不带引号。
+填错了，设置页的「系统状态 → 通知」会显示不可用。换掉它，所有设备都要先关闭再重新开启通知。
 
 改了环境变量要重新部署一次才生效（Deployments → 最新一次 → Redeploy）。
 

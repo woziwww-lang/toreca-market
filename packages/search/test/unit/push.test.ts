@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPushEndpoint, readVapid, sendPush, ServiceError, SubscriptionInput } from '../../src/index.ts';
+import { createECDH } from 'node:crypto';
+import { isPushEndpoint, readVapid, sendPush, ServiceError, SubscriptionInput, vapidStatus } from '../../src/index.ts';
 import type { Db, ServiceContext } from '../../src/index.ts';
 
 const ok = { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'BPk_-x', auth: 'a1-_' }, locale: 'zh' };
@@ -41,19 +42,19 @@ function ctxWith(rows: unknown[]) {
 }
 
 test('按设备的语言发；已失效的订阅删掉，其他失败只计数', async () => {
-  const row = (endpoint: string, locale: string) => ({ endpoint, p256dh: 'p', auth: 'a', locale });
+  const row = (endpoint: string, locale: string) => ({ endpoint: `https://${endpoint}`, p256dh: 'p', auth: 'a', locale });
   const { ctx, calls } = ctxWith([row('A', 'ja'), row('B', 'zh'), row('C', 'en')]);
   const bodies: string[] = [];
   const res = await sendPush(
     ctx,
     async (t, payload) => {
-      if (t.endpoint === 'B') throw Object.assign(new Error('gone'), { statusCode: 410 });
-      if (t.endpoint === 'C') throw Object.assign(new Error('busy'), { statusCode: 500 });
+      if (t.endpoint === 'https://B') throw Object.assign(new Error('gone'), { statusCode: 410 });
+      if (t.endpoint === 'https://C') throw Object.assign(new Error('busy'), { statusCode: 500, body: 'try\n later' });
       bodies.push(payload);
     },
     (locale) => ({ title: locale, body: 'x', url: `/${locale}` }),
   );
-  assert.deepEqual(res, { sent: 1, removed: 1, failed: 1 });
+  assert.deepEqual(res, { sent: 1, removed: 1, failed: 1, reasons: ['c 500 try later'] });
   assert.deepEqual(JSON.parse(bodies[0] ?? '{}'), { title: 'ja', body: 'x', url: '/ja' });
   assert.ok(calls.includes('delete from push_subscription'));
 });
@@ -66,7 +67,31 @@ test('指定的设备没订阅过 → not_found', async () => {
   );
 });
 
-test('VAPID 两个都填了才算配置好', () => {
-  assert.equal(readVapid({ VAPID_PUBLIC_KEY: 'x' }), null);
-  assert.equal(readVapid({ VAPID_PUBLIC_KEY: 'x', VAPID_PRIVATE_KEY: 'y' })?.publicKey, 'x');
+function keyPair() {
+  const ecdh = createECDH('prime256v1');
+  ecdh.generateKeys();
+  const priv = ecdh.getPrivateKey();
+  return {
+    VAPID_PUBLIC_KEY: ecdh.getPublicKey().toString('base64url'),
+    // 私钥偶尔以 0 开头，会少一个字节，补齐到 32
+    VAPID_PRIVATE_KEY: Buffer.concat([Buffer.alloc(32 - priv.length), priv]).toString('base64url'),
+  };
+}
+
+test('VAPID 两个都填了、而且是一对，才算配置好', () => {
+  const a = keyPair();
+  const b = keyPair();
+  assert.equal(vapidStatus({ VAPID_PUBLIC_KEY: a.VAPID_PUBLIC_KEY }), 'off');
+  assert.equal(vapidStatus(a), 'ok');
+  assert.equal(vapidStatus({ ...a, VAPID_PUBLIC_KEY: b.VAPID_PUBLIC_KEY }), 'invalid');
+  assert.equal(vapidStatus({ ...a, VAPID_PRIVATE_KEY: `"${a.VAPID_PRIVATE_KEY}"` }), 'invalid');
+  assert.equal(vapidStatus({ VAPID_PUBLIC_KEY: a.VAPID_PRIVATE_KEY, VAPID_PRIVATE_KEY: a.VAPID_PUBLIC_KEY }), 'invalid');
+  assert.throws(() => readVapid({ ...a, VAPID_PUBLIC_KEY: b.VAPID_PUBLIC_KEY }), /not a pair/);
+});
+
+test('VAPID 首尾的空格和换行会去掉', () => {
+  const a = keyPair();
+  const pasted = { VAPID_PUBLIC_KEY: ` ${a.VAPID_PUBLIC_KEY}\n`, VAPID_PRIVATE_KEY: `${a.VAPID_PRIVATE_KEY}\n` };
+  assert.equal(vapidStatus(pasted), 'ok');
+  assert.equal(readVapid(pasted).privateKey, a.VAPID_PRIVATE_KEY);
 });

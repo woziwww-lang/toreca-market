@@ -52,6 +52,7 @@ export function StatusPanel() {
 
 function Detail({ check }: { check: Check }) {
   const t = useTranslations('status');
+  if (check.id === 'push' && check.status === 'fail') return t('pushInvalid');
   const d = check.data;
   if (!d) return null;
   switch (check.id) {

@@ -1,6 +1,7 @@
 // 依赖检查：给设置页的「系统状态」用，也给 /api/ready 用。每一项单独判断，一项坏了不影响其他项显示。
 
 import type { ServiceContext } from './context.ts';
+import type { VapidStatus } from './push.ts';
 
 export type CheckId = 'database' | 'stats' | 'brave' | 'backup' | 'push';
 // ok 正常；warn 要注意；fail 不能用；off 还没配置
@@ -26,7 +27,7 @@ export const BACKUP_STALE_HOURS = 48;
 export interface ReadinessOptions {
   braveConfigured: boolean;
   braveMonthlyLimit: number;
-  pushConfigured: boolean;
+  push: VapidStatus;
 }
 
 interface Snapshot {
@@ -78,9 +79,9 @@ export async function getReadiness(ctx: ServiceContext, opts: ReadinessOptions):
     backupHours === null
       ? { id: 'backup', status: 'off' }
       : { id: 'backup', status: backupHours < BACKUP_STALE_HOURS ? 'ok' : 'warn', data: { hours: backupHours } },
-    opts.pushConfigured
+    opts.push === 'ok'
       ? { id: 'push', status: 'ok', data: { devices: Number(snap.push_devices) } }
-      : { id: 'push', status: 'off' },
+      : { id: 'push', status: opts.push === 'off' ? 'off' : 'fail' },
   ];
-  return { status: checks.some((c) => c.status === 'warn') ? 'degraded' : 'ok', checks, checkedAt };
+  return { status: checks.some((c) => c.status === 'warn' || c.status === 'fail') ? 'degraded' : 'ok', checks, checkedAt };
 }
