@@ -75,7 +75,9 @@
     "noImage": "The official site has no image of this card",
     "imageFailed": "The image did not load",
     "imageCredit": "Card image: official site",
-    "notFound": "There is no such card"
+    "notFound": "There is no such card",
+    "borrowed": "Shows {no}",
+    "borrowedNote": "The official site has no image of the foil version. This is {no}"
   },
   "settings": {
     "title": "Settings",

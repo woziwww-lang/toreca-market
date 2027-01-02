@@ -30,7 +30,7 @@ test.each(['zh', 'en'] as const)('%s 和日文的键完全一致，变量也一�
 test.each(['ja', 'zh', 'en'] as const)('%s 的每一句都能正常渲染', (locale) => {
   const messages = { ja, zh, en }[locale];
   const t = createTranslator({ locale, messages, onError: (e) => { throw e; } }) as (key: string, values: object) => string;
-  const values = { query: 'x', count: 2, id: 'a', time: '1', ms: 1, cards: 1, hours: 2, limit: 1, used: 1, devices: 1, version: 'abc1234', grade: 'PSA 10', condition: 'A' };
+  const values = { query: 'x', count: 2, id: 'a', time: '1', ms: 1, cards: 1, hours: 2, limit: 1, used: 1, devices: 1, version: 'abc1234', grade: 'PSA 10', condition: 'A', no: 'LO-6406' };
   for (const key of Object.keys(all.ja)) expect(t(key, values), key).not.toMatch(/[{}]/);
 });
 

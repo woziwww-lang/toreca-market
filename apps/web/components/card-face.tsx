@@ -17,14 +17,14 @@ export function CardFace({ card, size = 'tile', eager = false }: { card: CardSum
     <div className="face" aria-hidden>
       <div className="absolute inset-0 flex flex-col justify-between p-[8%] text-quiet">
         {size !== 'thumb' && <span className="num text-[17px] leading-none font-bold">{printedNo(card.cardNo)}</span>}
-        {size === 'large' && (failed || !card.imageUrl) && <span className="text-[13px]">{t(failed ? 'imageFailed' : 'noImage')}</span>}
+        {size === 'large' && (failed || !card.image) && <span className="text-[13px]">{t(failed ? 'imageFailed' : 'noImage')}</span>}
         <span lang="ja" className={`line-clamp-3 leading-tight font-bold text-ink ${size === 'thumb' ? 'text-[12px]' : ''}`}>
           {name}
         </span>
       </div>
-      {card.imageUrl && !failed && (
+      {card.image && !failed && (
         <img
-          src={card.imageUrl}
+          src={card.image.url}
           alt=""
           width={372}
           height={520}
@@ -35,6 +35,9 @@ export function CardFace({ card, size = 'tile', eager = false }: { card: CardSum
           className="absolute inset-0 size-full object-cover"
           onError={() => setFailed(true)}
         />
+      )}
+      {card.image?.borrowedFrom && !failed && size !== 'thumb' && (
+        <span className="absolute inset-x-0 bottom-0 bg-ink py-0.5 text-center text-[12px] text-on-ink">{t('borrowed', { no: card.image.borrowedFrom })}</span>
       )}
     </div>
   );

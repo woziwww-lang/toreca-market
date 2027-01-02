@@ -9,7 +9,7 @@ export function TopBar({ start, children }: { start?: ReactNode; children?: Reac
   const t = useTranslations('app');
   return (
     <header className={`z-20 bg-ground pt-[env(safe-area-inset-top)] ${children ? 'sticky -top-14 lg:top-0 lg:border-b lg:border-line' : ''}`}>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6 lg:min-h-18 lg:flex-nowrap">
+      <div className="mx-auto flex max-w-6xl 2xl:max-w-[96rem] flex-wrap items-center gap-x-4 px-4 sm:px-6 lg:min-h-18 lg:flex-nowrap">
         <div className="flex h-14 flex-1 items-center gap-1 lg:flex-none">
           {start}
           <Link href="/" className="title flex min-h-11 items-center rounded-lg text-[21px] active:opacity-60" aria-label={`${t('name')} ${t('home')}`}>

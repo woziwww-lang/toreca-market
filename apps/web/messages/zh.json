@@ -75,7 +75,9 @@
     "noImage": "官网没有这张卡的图",
     "imageFailed": "图片没有加载出来",
     "imageCredit": "卡面图来自官网",
-    "notFound": "没有这张卡"
+    "notFound": "没有这张卡",
+    "borrowed": "图是 {no} 的",
+    "borrowedNote": "官网没有箔押版的图，这里显示的是 {no}"
   },
   "settings": {
     "title": "设置",

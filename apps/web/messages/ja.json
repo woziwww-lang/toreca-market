@@ -75,7 +75,9 @@
     "noImage": "公式サイトに画像がありません",
     "imageFailed": "画像を読み込めませんでした",
     "imageCredit": "カード画像：公式サイト",
-    "notFound": "このカードはありません"
+    "notFound": "このカードはありません",
+    "borrowed": "画像は{no}",
+    "borrowedNote": "公式サイトに箔押し版の画像がないため、{no}の画像を表示しています"
   },
   "settings": {
     "title": "設定",

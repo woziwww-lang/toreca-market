@@ -5,7 +5,8 @@ import type { Grader } from '@toreca/core';
 import { parseGrade, searchCards } from './card-search.ts';
 import type { ServiceContext } from './context.ts';
 import { ServiceError } from './errors.ts';
-import { cardImageUrl } from './images.ts';
+import { cardImage } from './images.ts';
+import type { CardImage } from './images.ts';
 
 export interface CardSummary {
   cardId: number;
@@ -15,7 +16,7 @@ export interface CardSummary {
   nameZh: string | null;
   nameEn: string | null;
   characters: string[]; // 日文原名，按出场顺序
-  imageUrl: string | null; // 官网卡面，没有就是 null
+  image: CardImage | null; // 官网卡面，没有就是 null
   rarity: string | null;
   isParallel: boolean;
   finish: 'FOIL' | null;
@@ -80,7 +81,7 @@ export function toSummary(r: CardRow): CardSummary {
     finish: r.finish,
     signatureKind: r.signature_kind,
     distribution: r.distribution,
-    imageUrl: cardImageUrl({ game: r.game, cardNo: r.card_no, isParallel: r.is_parallel }),
+    image: cardImage({ game: r.game, cardNo: r.card_no, isParallel: r.is_parallel }),
   };
 }
 

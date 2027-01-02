@@ -9,7 +9,7 @@ import { rememberCard } from '@/lib/client/cards.ts';
 import { CardFace } from './card-face.tsx';
 import { epithet, printedNo, versionKeys } from '@/lib/format.ts';
 
-export const GRID = 'grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-5';
+export const GRID = 'grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-5 2xl:grid-cols-7';
 
 // 「SP 烫印签名」「平行版 ★」「普通版」
 export function useVersionText(): (card: CardSummary) => string {

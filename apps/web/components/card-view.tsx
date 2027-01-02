@@ -59,14 +59,14 @@ function Detail({ card, data, wanted, children }: { card: CardSummary; data: Car
   }
 
   return (
-    <article className="pt-1 md:grid md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-14 md:pt-8">
+    <article className="max-w-5xl pt-1 md:grid md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-14 md:pt-8">
       <div className="mx-auto w-50 md:w-full">
         <ViewTransition name={transitionName(card.cardId, openedAs ?? '')} share="card" default="none">
           <div>
             <BigCard card={card} label={gradeLabel} />
           </div>
         </ViewTransition>
-        {card.imageUrl && <p className="mt-2 text-center text-[12px] text-quiet">{t('imageCredit')}</p>}
+        {card.image && <p className="mt-2 text-center text-[12px] text-quiet">{card.image.borrowedFrom ? t('borrowedNote', { no: card.image.borrowedFrom }) : t('imageCredit')}</p>}
       </div>
 
       <div className="mt-4 grid min-w-0 gap-8 md:mt-0">

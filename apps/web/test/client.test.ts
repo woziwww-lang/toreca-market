@@ -28,7 +28,7 @@ test('价格固定写成半角 ¥98,000', () => {
 
 const card = (over: Partial<CardSummary>): CardSummary => ({
   cardId: 1, game: 'lycee', cardNo: 'LO-6408', nameJa: 'Scarlet・斑鳩・ウィスタリア', nameZh: null, nameEn: null, characters: ['Scarlet・斑鳩・ウィスタリア'],
-  rarity: 'SR', isParallel: false, finish: null, signatureKind: null, distribution: 'PACK', imageUrl: null, ...over,
+  rarity: 'SR', isParallel: false, finish: null, signatureKind: null, distribution: 'PACK', image: null, ...over,
 });
 
 test('版本词：固定顺序；没有特别之处又没有稀有度时写「普通版」，不留空', () => {
