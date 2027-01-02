@@ -11,8 +11,6 @@ declare module 'web-push' {
     topic?: string;
     vapidDetails: { subject: string; publicKey: string; privateKey: string };
   }
-  const webpush: {
-    sendNotification(target: PushTarget, payload: string, options: Options): Promise<{ statusCode: number }>;
-  };
-  export default webpush;
+  // 4.0 起只有具名导出，没有 default
+  export function sendNotification(target: PushTarget, payload: string, options: Options): Promise<{ statusCode: number }>;
 }

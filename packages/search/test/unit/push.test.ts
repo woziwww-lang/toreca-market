@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createECDH } from 'node:crypto';
-import { isPushEndpoint, readVapid, sendPush, ServiceError, SubscriptionInput, vapidStatus } from '../../src/index.ts';
+import { createECDH, randomBytes } from 'node:crypto';
+import { createWebPushSender, isPushEndpoint, readVapid, sendPush, ServiceError, SubscriptionInput, vapidStatus } from '../../src/index.ts';
 import type { Db, ServiceContext } from '../../src/index.ts';
 
 const ok = { endpoint: 'https://web.push.apple.com/abc', keys: { p256dh: 'BPk_-x', auth: 'a1-_' }, locale: 'zh' };
@@ -94,4 +94,17 @@ test('VAPID 首尾的空格和换行会去掉', () => {
   const pasted = { VAPID_PUBLIC_KEY: ` ${a.VAPID_PUBLIC_KEY}\n`, VAPID_PRIVATE_KEY: `${a.VAPID_PRIVATE_KEY}\n` };
   assert.equal(vapidStatus(pasted), 'ok');
   assert.equal(readVapid(pasted).privateKey, a.VAPID_PRIVATE_KEY);
+});
+
+// 类型是手写的，和真实的库对不上时编译器发现不了，所以这里真的调用一次
+test('真实的推送库能加密、签名并发出请求', async () => {
+  const device = createECDH('prime256v1');
+  device.generateKeys();
+  const send = await createWebPushSender(readVapid(keyPair()));
+  const target = {
+    endpoint: 'https://127.0.0.1:9/x', // 没有服务在听：能走到「连接被拒」就说明前面都对
+    keys: { p256dh: device.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') },
+    locale: 'zh' as const,
+  };
+  await assert.rejects(send(target, '{}'), (e: unknown) => (e as { code?: string }).code === 'ECONNREFUSED');
 });

@@ -148,9 +148,9 @@ export function readVapid(env: Record<string, string | undefined>): VapidConfig 
 }
 
 export async function createWebPushSender(vapid: VapidConfig): Promise<PushSender> {
-  const { default: webpush } = await import('web-push');
+  const { sendNotification } = await import('web-push');
   return async (target, payload) => {
-    await webpush.sendNotification({ endpoint: target.endpoint, keys: target.keys }, payload, {
+    await sendNotification({ endpoint: target.endpoint, keys: target.keys }, payload, {
       TTL: 24 * 3600,
       timeout: 8_000,
       vapidDetails: vapid,
