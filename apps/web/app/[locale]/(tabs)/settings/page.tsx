@@ -23,7 +23,7 @@ export default async function SettingsPage({ params }: Props) {
       <TopBar />
       <Main narrow>
         <h1 className="title mt-3 mb-7 text-[30px] sm:mt-8">{t('settings.title')}</h1>
-        <div className="grid gap-10">
+        <div className="grid items-start gap-x-16 gap-y-10 lg:grid-cols-2">
           <PushPanel />
           <ThemePicker />
           <section aria-labelledby="language-title">

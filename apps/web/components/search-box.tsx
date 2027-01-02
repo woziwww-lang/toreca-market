@@ -44,6 +44,19 @@ function Box() {
   }, [q]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // 按 / 跳到搜索框。正在别处打字时不管
+  useEffect(() => {
+    function press(e: globalThis.KeyboardEvent) {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.matches('[type="radio"]'));
+      if (e.key !== '/' || typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      input.current?.focus();
+      input.current?.select();
+    }
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, []);
+
   function write(raw: string) {
     const next = cleanQuery(raw);
     const value = isSearchable(next) ? next : '';
@@ -52,6 +65,7 @@ function Box() {
     const url = new URL(window.location.href);
     if (value) url.searchParams.set('q', value);
     else url.searchParams.delete('q');
+    for (const key of ['card', 'g']) url.searchParams.delete(key); // 换了词，右边不再停在上一次选的卡
     window.history.replaceState(null, '', url);
   }
 
@@ -128,6 +142,11 @@ function Box() {
             >
               <CloseIcon width="20" height="20" />
             </button>
+          )}
+          {!text && (
+            <kbd aria-hidden className="num mr-3 hidden rounded-md border border-edge px-2 text-[14px] leading-6 text-quiet lg:block">
+              /
+            </kbd>
           )}
           <button type="submit" className="btn btn-primary key shrink-0 px-4!">
             {t('submit')}

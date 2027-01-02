@@ -108,6 +108,11 @@
   .chip:active { background: var(--c-press); transform: scale(0.96); transition-duration: 0s; }
   .chip:has(:checked) { border-color: var(--c-ink); background: var(--c-ink); color: var(--c-on-ink); font-weight: 700; }
 
+  /* 平台：整块都能点。没有成交页的那几个留着位置，虚线、不能点 */
+  .shop { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 48px; padding: 0 0.875rem; border: 1.5px solid var(--c-edge); border-radius: 9px; background: var(--c-ground); font-weight: 700; transition: background-color 0.12s, transform 0.12s; }
+  a.shop:active { background: var(--c-press); transform: scale(0.98); transition-duration: 0s; }
+  .shop[data-off] { border-style: dashed; color: var(--c-quiet); }
+
   .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; transition: background-color 0.12s; }
   .icon-btn:active { background: var(--c-press); transition-duration: 0s; }
 
@@ -118,7 +123,7 @@
 
   @media (hover: hover) {
     .btn-primary:hover:not(:disabled, :active) { background: var(--c-act-hover); }
-    :is(.btn-plain, .chip, .icon-btn, .row-link):hover:not(:disabled, :active, :has(:checked)) { background: var(--c-panel); }
+    :is(.btn-plain, .chip, .icon-btn, .row-link, a.shop):hover:not(:disabled, :active, :has(:checked)) { background: var(--c-panel); }
     .seg > :hover:not(:active, [aria-current], :has(:checked)) { background: var(--c-panel); }
     .tile:hover .key { --edge: var(--c-ink); border-color: var(--c-ink); }
   }
@@ -129,6 +134,7 @@
   .face { position: relative; overflow: hidden; aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; background: var(--c-line); }
 
   /* 图到了才淡入；缓存里有的直接显示。「图是某某的」跟着图一起出来，不压在空卡的名字上 */
+  .note { z-index: 1; }
   .face :is(img, .note) { opacity: 0; transition: opacity 0.16s ease-out; }
   .face :is(img[data-loaded], img[data-loaded] ~ .note) { opacity: 1; }
 
@@ -144,7 +150,13 @@
   /* 大卡多大：手机约占屏宽六成，矮屏再让一点，版本和等级才留在第一屏；电脑 380px。
      リセ官网的图只有 372px 宽，再大就糊了。用 px 和屏幕比例，不跟着字号变 */
   .big { width: clamp(190px, min(62vw, 28.5svh), 250px); }
-  @media (min-width: 768px) { .big { width: clamp(240px, min(30vw, 54svh), 380px); } }
+  @media (min-width: 768px) {
+    .big { width: clamp(240px, min(40vw, 54svh), 380px); }
+    .pane .big { width: clamp(240px, min(30vw - 90px, 54svh), 380px); }
+  }
+
+  /* 列表里的卡：鼠标移上去朝指针歪一点 */
+  .lean { --x: 0; --y: 0; transform: perspective(700px) rotateX(calc(var(--y) * -5deg)) rotateY(calc(var(--x) * 8deg)); }
 
   /* 单卡页的大卡。--x --y 是角度（-1 到 1），--m 是光的强弱：正对着看时为 0，越斜越亮。都由 lib/client/tilt.ts 写 */
   .tilt { --x: 0; --y: 0; --m: 0; position: relative; transform: perspective(900px) rotateX(calc(var(--y) * -8deg)) rotateY(calc(var(--x) * 15deg)); will-change: transform; }
@@ -157,13 +169,13 @@
   .gloss .sheen { display: none; opacity: var(--m); background-position: calc(183% - var(--x) * 133%) 0; background-size: 160% 100%; }
   [data-gloss="rare"] .sheen { display: block; background-image: linear-gradient(105deg, transparent 20%, rgb(255 120 180 / 0.45) 36%, rgb(255 230 120 / 0.5) 44%, rgb(140 255 210 / 0.5) 52%, rgb(130 190 255 / 0.45) 60%, transparent 78%); }
   [data-gloss="sign"] .sheen { display: block; background-image: linear-gradient(105deg, transparent 22%, rgb(214 150 40 / 0.35) 36%, rgb(255 222 130 / 0.6) 46%, rgb(255 250 225 / 0.75) 50%, rgb(255 222 130 / 0.6) 54%, rgb(214 150 40 / 0.35) 64%, transparent 78%); }
-  [data-gloss="foil"] .sheen { display: block; opacity: calc(var(--m) * 0.85); mix-blend-mode: color-dodge; background: repeating-linear-gradient(112deg, #ff3d8a88, #ffd24d88 9%, #55ffb088 18%, #4db8ff88 27%, #b06bff88 36%, #ff3d8a88 45%) calc(50% + var(--x) * 48%) calc(50% + var(--y) * 48%) / 260% 260%; mask: radial-gradient(ellipse at 50% 42%, #0005 18%, #000 72%); }
+  [data-gloss="foil"] .sheen { display: block; opacity: calc(var(--m) * 0.7); mix-blend-mode: hard-light; background: repeating-linear-gradient(112deg, #ff3d8a88, #ffd24d88 9%, #55ffb088 18%, #4db8ff88 27%, #b06bff88 36%, #ff3d8a88 45%) calc(50% + var(--x) * 48%) calc(50% + var(--y) * 48%) / 260% 260%; mask: radial-gradient(ellipse at 50% 42%, #0005 18%, #000 72%); }
   [data-gloss="parallel"] .sheen { display: block; padding: 5.5%; border-radius: inherit; opacity: calc(0.25 + var(--m) * 0.75); background: repeating-linear-gradient(112deg, #ff8ab8, #ffe28a 9%, #9dffd0 18%, #96d5ff 27%, #d0a8ff 36%, #ff8ab8 45%) calc(50% + var(--x) * 48%) 50% / 300% 300%; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
   @media (prefers-reduced-motion: reduce) {
     .key:active, .tile:active .key { transform: none !important; }
     .seg > :active, .chip:active { transform: none; }
-    .tilt { transform: none; }
+    .tilt, .lean { transform: none; }
     .turn, .fade-in { animation: none !important; }
     .face :is(img, .note) { transition: none; }
     .spinner, .skeleton { animation-duration: 3s; }

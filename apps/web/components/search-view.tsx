@@ -7,8 +7,8 @@ import { Link } from '@/i18n/navigation.ts';
 import { skuKey, useGradeText } from '@/lib/client/grade.ts';
 import { addRecent, clearRecent, removeRecent, useRecent } from '@/lib/client/recent.ts';
 import { useApi } from '@/lib/client/store.ts';
-import { platformLinks } from '@/lib/platforms.ts';
-import { CardTile, GRID, TileSkeleton } from './card-tile.tsx';
+import { CardSplit } from './card-split.tsx';
+import { GRID, TileSkeleton } from './card-tile.tsx';
 import { Empty } from './empty.tsx';
 import { CloseIcon } from './icons.tsx';
 import { LoadError } from './load-error.tsx';
@@ -30,7 +30,7 @@ function Start() {
   const { data, error, loading, reload } = useApi<{ items: CharacterEntry[] }>('/api/v1/characters');
 
   return (
-    <div className="grid gap-9 pt-4 sm:pt-8 lg:grid-cols-2 lg:gap-14">
+    <div className="mx-auto grid max-w-5xl gap-9 pt-4 sm:pt-8 lg:grid-cols-2 lg:gap-14">
       <h1 className="sr-only">{t('title')}</h1>
       {recent.length > 0 && (
         <section aria-labelledby="recent-title" className="min-w-0">
@@ -96,36 +96,35 @@ function Results({ q }: { q: string }) {
 
   return (
     <section aria-labelledby="result-title" aria-busy={loading}>
-      <div aria-live="polite" className={none ? 'sr-only' : 'mt-3 mb-4 min-h-12 sm:mt-8'}>
-        <h1 id="result-title" className="text-[18px] font-bold">
-          {data && !stale ? t('resultCount', { count: data.cards.length }) : tl('loading')}
-        </h1>
-        {data && !stale && data.cards.length > 1 && <p className="text-quiet">{t('chooseVersion')}</p>}
-      </div>
-      {!data && error && <LoadError error={error} retrying={loading} onRetry={reload} />}
-      {!data && !error && (
-        <div className={GRID}>
-          <TileSkeleton />
-          <TileSkeleton />
-        </div>
-      )}
-      {data && data.cards.length > 0 && (
-        <ul className={`${GRID} transition-opacity ${stale ? 'opacity-50' : ''}`}>
-          {data.cards.map((c, i) => (
-            <li key={c.cardId}>
-              <CardTile card={c} grade={grade} eager={i < 4} onOpen={() => addRecent(q)} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {none && (
-        <div className="max-w-xl sm:pt-4">
-          <Empty title={t('emptyTitle', { query: q })}>
-            <p>{t('emptyHint')}</p>
-          </Empty>
-          <PlatformList links={platformLinks(q)} />
-        </div>
-      )}
+      <CardSplit
+        entries={data?.cards.map((card) => ({ id: String(card.cardId), card, grade }))}
+        dim={stale}
+        onOpen={() => addRecent(q)}
+        heading={
+          <div aria-live="polite" className={none ? 'sr-only' : 'mt-3 mb-4 min-h-12 sm:mt-8'}>
+            <h1 id="result-title" className="text-[18px] font-bold">
+              {data && !stale ? t('resultCount', { count: data.cards.length }) : error && !data ? t('title') : tl('loading')}
+            </h1>
+            {data && !stale && data.cards.length > 1 && <p className="text-quiet">{t('chooseVersion')}</p>}
+          </div>
+        }
+      >
+        {none && (
+          <div className="max-w-xl sm:pt-4">
+            <Empty title={t('emptyTitle', { query: q })}>
+              <p>{t('emptyHint')}</p>
+            </Empty>
+            <PlatformList keyword={q} />
+          </div>
+        )}
+        {!data && error && <LoadError error={error} retrying={loading} onRetry={reload} />}
+        {!data && !error && (
+          <div className={GRID}>
+            <TileSkeleton />
+            <TileSkeleton />
+          </div>
+        )}
+      </CardSplit>
     </section>
   );
 }

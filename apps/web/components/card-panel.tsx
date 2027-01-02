@@ -3,13 +3,13 @@
 import type { CardDetail, CardSummary, SkuSummary } from '@toreca/search';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, ViewTransition } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Link } from '@/i18n/navigation.ts';
-import { cardPath, recallCard, rememberCard } from '@/lib/client/cards.ts';
+import { cardPath, rememberCard } from '@/lib/client/cards.ts';
 import { skuKey, useGradeText } from '@/lib/client/grade.ts';
 import { prefetch } from '@/lib/client/store.ts';
 import { printedNo } from '@/lib/format.ts';
-import { mercariUrl, platformLinks, searchKeyword } from '@/lib/platforms.ts';
+import { mercariUrl, searchKeyword } from '@/lib/platforms.ts';
 import type { KeywordMode } from '@/lib/platforms.ts';
 import { BigCard } from './big-card.tsx';
 import { Button } from './button.tsx';
@@ -20,25 +20,35 @@ import { PlatformList } from './platform-list.tsx';
 import { MIN_SALES, Price } from './price.tsx';
 import { WatchButton } from './watch-button.tsx';
 
-type Props = {
+export type PanelActions = {
+  layout: 'page' | 'pane'; // 单独一页；电脑上列表右边的那一栏
+  wanted: string | null; // 网址里的等级
+  turn: number; // 换版本时大卡从哪一边翻过来：1 右，-1 左，0 不翻
+  onGrade: (key: string) => void;
+  onVersion: (card: CardSummary, grade: string | undefined, turn: number, e: MouseEvent) => void;
+};
+
+type Props = PanelActions & {
   card: CardSummary;
   data: CardDetail | undefined; // 没到时先用列表带过来的内容，没有的部分按同样大小留好位置
-  wanted: string | null; // 网址里的等级
-  onGrade: (key: string) => void;
+  sku: SkuSummary | undefined; // 列表带过来的那个等级
   children?: ReactNode; // 出错提示
 };
 
+const LAYOUT = {
+  page: { article: 'mx-auto max-w-5xl pt-1 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-14 md:pt-8', rest: 'md:mt-0', header: 'md:order-first' },
+  pane: { article: 'pane xl:grid xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-x-8 min-[90rem]:gap-x-10', rest: 'xl:mt-0', header: 'xl:order-first' },
+} as const;
+
 // 一张卡的全部内容。换版本时这个组件不重建，只换里面的卡，所以页面不会跳
-export function CardPanel({ card, data, wanted, onGrade, children }: Props) {
+export function CardPanel({ layout, card, data, sku: listed, wanted, turn, onGrade, onVersion, children }: Props) {
   const t = useTranslations('card');
   const gradeText = useGradeText();
   const version = useVersionText();
   const localName = useLocalName();
   const [openedAs] = useState(wanted); // 从列表放大过来的动画认这个名字，之后换等级不变
-  const [turn, setTurn] = useState(0); // 换版本时大卡从哪一边翻过来：1 右，-1 左，0 不翻
 
-  const remembered = recallCard(card.cardId)?.sku;
-  const skus = data?.skus ?? (remembered && skuKey(remembered) === wanted ? [remembered] : []);
+  const skus = data?.skus ?? (listed && skuKey(listed) === wanted ? [listed] : []);
   const sku = skus.find((s) => skuKey(s) === wanted) ?? skus.find((s) => s.watchId !== null) ?? skus[0];
   const gradeLabel = sku ? gradeText(sku) : wanted ? wanted.replace('-', ' ') : '';
   const no = printedNo(card.cardNo);
@@ -46,31 +56,40 @@ export function CardPanel({ card, data, wanted, onGrade, children }: Props) {
 
   const [mode, setMode] = useState<KeywordMode>('name');
   const keyword = searchKeyword(card, sku ?? null, mode);
+  const css = LAYOUT[layout];
+  const big = (
+    <div data-hero={`${card.cardId}:${sku ? skuKey(sku) : ''}`}>
+      <div key={card.cardId} className="turn" data-turn={turn}>
+        <BigCard card={card} label={gradeLabel} />
+      </div>
+    </div>
+  );
 
   return (
-    <article className="max-w-5xl pt-1 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-14 md:pt-8">
+    <article className={css.article}>
       <div className="big mx-auto">
-        <ViewTransition name={transitionName(card.cardId, openedAs ?? '')} share="card" default="none">
-          <div data-hero={`${card.cardId}:${sku ? skuKey(sku) : ''}`}>
-            <div key={card.cardId} className="turn" data-turn={turn}>
-              <BigCard card={card} label={gradeLabel} />
-            </div>
-          </div>
-        </ViewTransition>
+        {/* 右边那一栏不做放大动画：同一张卡在列表里也有，名字会重复 */}
+        {layout === 'pane' ? (
+          big
+        ) : (
+          <ViewTransition name={transitionName(card.cardId, openedAs ?? '')} share="card" default="none">
+            {big}
+          </ViewTransition>
+        )}
       </div>
 
-      <div className="fade-in mt-3 grid min-w-0 content-start gap-6 md:mt-0">
-        {card.siblingCount > 0 && <Versions card={card} siblings={data?.siblings} grade={sku ? skuKey(sku) : undefined} onTurn={setTurn} />}
+      <div className={`fade-in mt-2 grid min-w-0 content-start gap-4 sm:gap-5 ${css.rest}`}>
+        {card.siblingCount > 0 && <Versions card={card} siblings={data?.siblings} grade={sku ? skuKey(sku) : undefined} onVersion={onVersion} />}
 
-        <header className="-mt-2 md:order-first md:mt-0">
-          {no && <p className="num text-[30px] leading-none font-bold">{no}</p>}
-          <h1 className="mt-2 text-[19px] font-bold" lang="ja">
+        <header className={css.header}>
+          <p className="flex flex-wrap items-baseline gap-x-3 font-bold">
+            {no && <span className="num text-[28px] leading-none">{no}</span>}
+            {version(card)}
+          </p>
+          <h1 className="mt-1.5 text-[17px] leading-snug font-bold sm:text-[19px]" lang="ja">
             {card.nameJa}
           </h1>
-          <p className="mt-1">
-            <b>{version(card)}</b>
-            {!name.ja && <span className="ml-3 text-quiet">{name.text}</span>}
-          </p>
+          {!name.ja && <p className="text-quiet">{name.text}</p>}
         </header>
 
         {children}
@@ -87,23 +106,28 @@ export function CardPanel({ card, data, wanted, onGrade, children }: Props) {
         </div>
 
         <section aria-labelledby="find-title">
-          <h2 id="find-title" className="title mb-3 text-[22px]">
-            {t('find')}
-          </h2>
-          {no && (
-            <div role="radiogroup" aria-label={t('keyword')} className="seg mb-2.5 max-w-xs">
-              {(['name', 'number'] as const).map((m) => (
-                <label key={m}>
-                  <input type="radio" name="keyword" className="sr-only" checked={mode === m} onChange={() => setMode(m)} />
-                  {t(m === 'name' ? 'byName' : 'byNumber')}
-                </label>
-              ))}
+          <PlatformList
+            keyword={keyword}
+            heading={
+              <h2 id="find-title" className="title text-[22px]">
+                {t('find')}
+              </h2>
+            }
+          >
+            <div className="mb-3 grid gap-2.5">
+              {no && (
+                <div role="radiogroup" aria-label={t('keyword')} className="seg">
+                  {(['name', 'number'] as const).map((m) => (
+                    <label key={m}>
+                      <input type="radio" name="keyword" className="sr-only" checked={mode === m} onChange={() => setMode(m)} />
+                      {t(m === 'name' ? 'byName' : 'byNumber')}
+                    </label>
+                  ))}
+                </div>
+              )}
+              <Keyword text={keyword} />
             </div>
-          )}
-          <Keyword text={keyword} />
-          <div className="mt-4">
-            <PlatformList links={platformLinks(keyword)} />
-          </div>
+          </PlatformList>
         </section>
 
         <div className="text-[13px] text-quiet">
@@ -150,7 +174,7 @@ function Grades({ skus, sku, loading, onGrade }: { skus: SkuSummary[]; sku: SkuS
 }
 
 // 同一角色的其他卡、同卡号的其他版本，横排在大卡下面对照着选。当前这张也在里面，带墨色粗框和 ✓
-function Versions({ card, siblings, grade, onTurn }: { card: CardSummary; siblings: CardSummary[] | undefined; grade: string | undefined; onTurn: (turn: number) => void }) {
+function Versions({ card, siblings, grade, onVersion }: { card: CardSummary; siblings: CardSummary[] | undefined; grade: string | undefined; onVersion: PanelActions['onVersion'] }) {
   const t = useTranslations('card');
   const version = useVersionText();
   const row = useRef<HTMLUListElement>(null);
@@ -176,7 +200,7 @@ function Versions({ card, siblings, grade, onTurn }: { card: CardSummary; siblin
       <h2 id="version-title" className="sr-only">
         {t('versions')}
       </h2>
-      <ul ref={row} className="relative -mx-4 flex gap-3 overflow-x-auto px-4 pt-3 pb-2 sm:-mx-1 sm:px-1">
+      <ul ref={row} className="relative -mx-4 flex gap-3 overflow-x-auto px-4 pt-3 pb-2 sm:-mx-2 sm:px-2">
         {all.map((c, i) => {
           const current = i === at;
           const body = (
@@ -208,9 +232,9 @@ function Versions({ card, siblings, grade, onTurn }: { card: CardSummary; siblin
                   onPointerEnter={ready}
                   onPointerDown={ready}
                   onFocus={ready}
-                  onClick={() => {
+                  onClick={(e) => {
                     rememberCard(c);
-                    onTurn(i > at ? 1 : -1);
+                    onVersion(c, grade, i > at ? 1 : -1, e);
                   }}
                 >
                   {body}

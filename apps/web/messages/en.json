@@ -70,6 +70,8 @@
     "copied": "Copied",
     "onSale": "For sale",
     "sold": "Sold",
+    "listing": "Show",
+    "noSold": "No sold page",
     "mercari": "Search Mercari",
     "opens": "Opens in a new page",
     "noImage": "The official site has no image of this card",

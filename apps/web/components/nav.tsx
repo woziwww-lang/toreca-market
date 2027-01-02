@@ -23,7 +23,7 @@ export function TabBar() {
             key={href}
             href={href}
             aria-current={on ? 'page' : undefined}
-            className="relative grid h-15 flex-1 place-content-center justify-items-center gap-0.5 text-[12px] leading-none text-quiet active:bg-press aria-[current]:font-bold aria-[current]:text-ink"
+            className="relative grid h-15 flex-1 place-content-center justify-items-center gap-0.5 text-[13px] leading-none text-quiet active:bg-press aria-[current]:font-bold aria-[current]:text-ink"
           >
             {on && <span className="absolute inset-x-6 -top-px h-1 rounded-b-[4px] bg-ink" />}
             <Icon solid={on} />

@@ -1,13 +1,14 @@
 'use client';
 
-import type { CardDetail, CardSummary } from '@toreca/search';
+import type { CardDetail, CardSummary, SkuSummary } from '@toreca/search';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { cardPath, recallCard } from '@/lib/client/cards.ts';
 import { useApi } from '@/lib/client/store.ts';
 import { printedNo } from '@/lib/format.ts';
 import { CardPanel } from './card-panel.tsx';
+import type { PanelActions } from './card-panel.tsx';
 import { useLocalName, useVersionText } from './card-tile.tsx';
 import { Empty } from './empty.tsx';
 import { LoadError } from './load-error.tsx';
@@ -16,25 +17,39 @@ import { LoadError } from './load-error.tsx';
 export function CardView() {
   const t = useTranslations('card');
   const params = useSearchParams();
+  const [turn, setTurn] = useState(0);
   const raw = params.get('id') ?? '';
-  const id = /^[1-9]\d{0,14}$/.test(raw) ? Number(raw) : null;
-  const { data, error, loading, reload } = useApi<CardDetail>(id === null ? null : cardPath(id));
-  const card = data?.card ?? (id === null ? undefined : recallCard(id)?.card);
-  useTitle(card);
-
-  if (id === null || error?.code === 'not_found') return <Empty title={t('notFound')} role="alert" />;
-  if (!card) return error ? <LoadError error={error} retrying={loading} onRetry={reload} /> : <Skeleton />;
-  return (
-    <CardPanel card={card} data={data} wanted={params.get('g')} onGrade={keepGrade}>
-      {!data && error && <LoadError error={error} retrying={loading} onRetry={reload} />}
-    </CardPanel>
-  );
+  if (!/^[1-9]\d{0,14}$/.test(raw)) return <Empty title={t('notFound')} role="alert" />;
+  return <CardLoader id={Number(raw)} wanted={params.get('g')} layout="page" turn={turn} onGrade={keepGrade} onVersion={(_card, _grade, direction) => setTurn(direction)} />;
 }
 
 function keepGrade(key: string): void {
   const url = new URL(window.location.href);
   url.searchParams.set('g', key);
   window.history.replaceState(null, '', url);
+}
+
+type Props = PanelActions & {
+  id: number;
+  wanted: string | null;
+  known?: { card: CardSummary; sku?: SkuSummary | undefined } | undefined; // 列表里已有的内容
+};
+
+// 取一张卡的数据。没到之前先显示列表里已有的
+export function CardLoader({ id, known, ...panel }: Props) {
+  const t = useTranslations('card');
+  const { data, error, loading, reload } = useApi<CardDetail>(cardPath(id));
+  const remembered = known ?? recallCard(id);
+  const card = data?.card ?? remembered?.card;
+  useTitle(panel.layout === 'page' ? card : undefined);
+
+  if (error?.code === 'not_found') return <Empty title={t('notFound')} role="alert" />;
+  if (!card) return error ? <LoadError error={error} retrying={loading} onRetry={reload} /> : <Skeleton />;
+  return (
+    <CardPanel {...panel} card={card} data={data} sku={remembered?.sku}>
+      {!data && error && <LoadError error={error} retrying={loading} onRetry={reload} />}
+    </CardPanel>
+  );
 }
 
 // 页面是静态的，标题里的卡号只能在这里补上
@@ -51,11 +66,13 @@ function useTitle(card: CardSummary | undefined): void {
 function Skeleton() {
   const t = useTranslations();
   return (
-    <div className="big mx-auto pt-1 md:mx-0 md:pt-8">
+    <div className="mx-auto max-w-5xl pt-1 md:pt-8">
       <span className="sr-only">{t('loading')}</span>
-      <div className="case">
-        <div className="h-8" />
-        <div className="face skeleton" />
+      <div className="big mx-auto md:mx-0">
+        <div className="case">
+          <div className="h-8" />
+          <div className="face skeleton" />
+        </div>
       </div>
     </div>
   );
