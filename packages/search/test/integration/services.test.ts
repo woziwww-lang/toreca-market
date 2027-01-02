@@ -36,7 +36,7 @@ test('关注列表：7 条，带版本属性和档位写法', { skip }, async ()
 });
 
 test('状态检查：一条查询拿齐', { skip }, async () => {
-  const r = await getReadiness(ctx, { braveConfigured: false, braveMonthlyLimit: 950, push: 'ok' as const });
+  const r = await getReadiness(ctx, { braveConfigured: false, braveMonthlyLimit: 950, push: 'ok' });
   assert.notEqual(r.status, 'down');
   const database = r.checks.find((c) => c.id === 'database');
   assert.equal(database?.data?.['cards'], 11);
@@ -49,11 +49,11 @@ test('推送订阅：保存、更新、发送、失效后删除', { skip }, asyn
   await saveSubscription(ctx, { ...sub, locale: 'ja' });
   const seen: string[] = [];
   const msg = (l: string) => ({ title: l, body: 'x', url: '/' });
-  assert.deepEqual(await sendPush(ctx, async (t) => void seen.push(t.locale), msg, ENDPOINT), { sent: 1, removed: 0, failed: 0 });
+  assert.deepEqual(await sendPush(ctx, async (t) => void seen.push(t.locale), msg, ENDPOINT), { sent: 1, removed: 0, failed: 0, reasons: [] });
   assert.deepEqual(seen, ['ja']);
   const gone = async () => {
     throw Object.assign(new Error('gone'), { statusCode: 410 });
   };
-  assert.deepEqual(await sendPush(ctx, gone, msg, ENDPOINT), { sent: 0, removed: 1, failed: 0 });
+  assert.deepEqual(await sendPush(ctx, gone, msg, ENDPOINT), { sent: 0, removed: 1, failed: 0, reasons: [] });
   await assert.rejects(sendPush(ctx, gone, msg, ENDPOINT), /subscription not found/);
 });
