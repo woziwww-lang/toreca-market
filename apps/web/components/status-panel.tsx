@@ -11,7 +11,7 @@ export function StatusPanel() {
   const t = useTranslations('status');
   const tl = useTranslations();
   const format = useFormatter();
-  const state = useApi<Readiness>('/api/ready');
+  const state = useApi<Readiness & { version: string; preview: boolean }>('/api/ready');
 
   return (
     <section aria-labelledby="status-title" aria-busy={state.status === 'loading'}>
@@ -28,6 +28,7 @@ export function StatusPanel() {
       {state.status === 'loading' && <p className="text-quiet">{tl('loading')}</p>}
       {state.status === 'error' && <LoadError error={state.error} onRetry={state.reload} />}
       {state.status === 'ok' && (
+        <>
         <dl className="divide-y divide-line rounded-lg border border-line bg-sleeve">
           {state.data.checks.map((c) => (
             <div key={c.id} className="flex flex-wrap items-baseline gap-x-4 px-4 py-2.5">
@@ -39,6 +40,11 @@ export function StatusPanel() {
             </div>
           ))}
         </dl>
+        <p className="mt-2 text-[14px] text-quiet">
+          {t('version', { version: state.data.version })}
+          {state.data.preview && <span className="block">{t('previewNote')}</span>}
+        </p>
+        </>
       )}
     </section>
   );

@@ -84,7 +84,9 @@
     "backup": "备份",
     "backupDetail": "{hours, plural, =0 {1 小时内} other {# 小时前}}",
     "push": "通知",
-    "pushDetail": "已登记 {devices} 台设备"
+    "pushDetail": "已登记 {devices} 台设备",
+    "version": "版本 {version}",
+    "previewNote": "这是预览环境，数据和正式网站分开。"
   },
   "error": {
     "title": "没能显示",

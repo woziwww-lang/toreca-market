@@ -84,7 +84,9 @@
     "backup": "Backup",
     "backupDetail": "{hours, plural, =0 {Within the hour} one {# hour ago} other {# hours ago}}",
     "push": "Notifications",
-    "pushDetail": "{devices, plural, one {# device} other {# devices}} registered"
+    "pushDetail": "{devices, plural, one {# device} other {# devices}} registered",
+    "version": "Version {version}",
+    "previewNote": "This is a preview. Its data is separate from the live site."
   },
   "error": {
     "title": "Could not load this",

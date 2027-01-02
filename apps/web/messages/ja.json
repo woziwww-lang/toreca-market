@@ -84,7 +84,9 @@
     "backup": "バックアップ",
     "backupDetail": "{hours, plural, =0 {1時間以内} other {#時間前}}",
     "push": "通知",
-    "pushDetail": "登録端末{devices}台"
+    "pushDetail": "登録端末{devices}台",
+    "version": "バージョン {version}",
+    "previewNote": "プレビュー環境です。データは本番サイトと別です。"
   },
   "error": {
     "title": "表示できませんでした",
