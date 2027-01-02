@@ -47,6 +47,7 @@
     "none": "还没有成交记录"
   },
   "card": {
+    "title": "单卡",
     "raw": "裸卡",
     "condition": "品相 {condition}",
     "NORMAL": "普通版",

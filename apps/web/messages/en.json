@@ -47,6 +47,7 @@
     "none": "No sales recorded yet"
   },
   "card": {
+    "title": "Card",
     "raw": "Ungraded",
     "condition": "Condition {condition}",
     "NORMAL": "Standard",

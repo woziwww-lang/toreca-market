@@ -47,6 +47,7 @@
     "none": "成約データはまだありません"
   },
   "card": {
+    "title": "カード詳細",
     "raw": "未鑑定",
     "condition": "状態{condition}",
     "NORMAL": "通常版",

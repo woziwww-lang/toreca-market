@@ -49,6 +49,13 @@ function Detail({ card, data, wanted, children }: { card: CardSummary; data: Car
   const no = printedNo(card.cardNo);
   const name = localName(card);
 
+  // 页面是静态的，标题里的卡号只能在这里补上
+  const ta = useTranslations('app');
+  const heading = `${no ?? name.text} ${version(card)} | ${ta('name')}`;
+  useEffect(() => {
+    document.title = heading;
+  }, [heading]);
+
   const [mode, setMode] = useState<KeywordMode>('name');
   const keyword = searchKeyword(card, sku ?? null, mode);
 

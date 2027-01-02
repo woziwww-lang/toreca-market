@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { notFound } from 'next/navigation';
+import { IMAGE_ORIGINS } from '@toreca/search';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -66,6 +67,10 @@ export default async function LocaleLayout({ children, params }: Props) {
         {/* 首次绘制之前就定好深浅色，避免闪一下 */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* 浏览器默认不带登录信息去取这个文件，会被登录保护拦下，所以要写明带上 */}
+        {/* 卡面图在官网，先把连接建好，卡单一到就能开始取图 */}
+        {IMAGE_ORIGINS.map((origin) => (
+          <link key={origin} rel="preconnect" href={origin} />
+        ))}
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
       </head>
       <body>
