@@ -85,7 +85,7 @@ export function CardPanel({ layout, card, data, sku: listed, wanted, turn, onGra
         )}
       </div>
 
-      <div className={`fade-in mt-2 grid min-w-0 content-start gap-4 sm:gap-5 ${css.rest}`}>
+      <div className={`fade-in mt-2 grid min-w-0 grid-cols-1 content-start gap-4 sm:gap-5 ${css.rest}`}>
         {card.siblingCount > 0 && <Versions card={card} siblings={data?.siblings} grade={sku ? skuKey(sku) : undefined} onVersion={onVersion} />}
 
         <header className={css.header}>
