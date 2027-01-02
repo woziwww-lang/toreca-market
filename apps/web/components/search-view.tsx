@@ -2,9 +2,9 @@
 
 import type { CharacterEntry, SearchResult } from '@toreca/search';
 import { useLocale, useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
 import { Link } from '@/i18n/navigation.ts';
 import { skuKey, useGradeText } from '@/lib/client/grade.ts';
+import { useBrowseParams } from '@/lib/client/browse.ts';
 import { addRecent, clearRecent, removeRecent, useRecent } from '@/lib/client/recent.ts';
 import { useApi } from '@/lib/client/store.ts';
 import { CardSplit } from './card-split.tsx';
@@ -18,7 +18,7 @@ import { cleanQuery, isSearchable } from './search-box.tsx';
 const searchHref = (q: string) => `/search?q=${encodeURIComponent(q)}`;
 
 export function SearchView() {
-  const q = cleanQuery(useSearchParams().get('q') ?? '');
+  const q = cleanQuery(useBrowseParams().get('q') ?? '');
   return isSearchable(q) ? <Results q={q} /> : <Start />;
 }
 

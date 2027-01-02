@@ -2,13 +2,15 @@
 
 import type { CardSummary, SkuSummary } from '@toreca/search';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, ViewTransition } from 'react';
+import { useEffect, useRef } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
-import { Link } from '@/i18n/navigation.ts';
-import { cardPath, rememberCard } from '@/lib/client/cards.ts';
+import { Link, useRouter } from '@/i18n/navigation.ts';
+import { openWithMotion } from '@/lib/client/card-motion.ts';
+import { cardPath, rememberCard, rememberOpener } from '@/lib/client/cards.ts';
 import { prefetch } from '@/lib/client/store.ts';
 import { attachTilt } from '@/lib/client/tilt.ts';
 import { CardFace } from './card-face.tsx';
+import { plainClick } from '@/lib/click.ts';
 import { epithet, printedNo, versionKeys } from '@/lib/format.ts';
 
 export const GRID = 'grid grid-cols-2 gap-x-3.5 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] lg:gap-x-5 min-[120rem]:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]';
@@ -29,7 +31,6 @@ export function useLocalName(): (card: CardSummary) => { text: string; ja: boole
 }
 
 export const cardHref = (cardId: number, grade?: string) => `/card?id=${cardId}${grade ? `&g=${encodeURIComponent(grade)}` : ''}`;
-export const transitionName = (cardId: number, grade = '') => `card-${cardId}-${grade}`.replace(/[^\w-]/g, '_');
 
 type Props = {
   card: CardSummary;
@@ -37,7 +38,7 @@ type Props = {
   sku?: SkuSummary; // 知道的话带到单卡页，一打开就完整
   eager?: boolean;
   current?: boolean; // 电脑上右边正在看的那张
-  onOpen?: (e: MouseEvent) => void;
+  onOpen?: (e: MouseEvent<HTMLAnchorElement>) => void; // 调用了 preventDefault 就不进单卡页
   children?: ReactNode; // 价格
 };
 
@@ -48,10 +49,13 @@ export function CardTile({ card, grade, sku, eager = false, current = false, onO
   const sub = epithet(card.nameJa);
   const no = printedNo(card.cardNo);
   const lean = useLean();
+  const router = useRouter();
+  const href = cardHref(card.cardId, grade?.key);
   const ready = () => void prefetch(cardPath(card.cardId)); // 指针靠近、手指按下时就去取，松手时多半已经到了
   return (
     <Link
-      href={cardHref(card.cardId, grade?.key)}
+      href={href}
+      scroll={false} // 单卡页盖在上面，下面的列表不要滚
       className="tile block rounded-[10px]"
       aria-current={current ? 'true' : undefined}
       onPointerEnter={ready}
@@ -59,17 +63,19 @@ export function CardTile({ card, grade, sku, eager = false, current = false, onO
       onFocus={ready}
       onClick={(e) => {
         rememberCard(card, sku);
+        rememberOpener(e.currentTarget);
         onOpen?.(e);
+        if (e.defaultPrevented || !plainClick(e)) return;
+        e.preventDefault();
+        openWithMotion(e.currentTarget.querySelector<HTMLElement>('[data-tile]'), () => router.push(href, { scroll: false }));
       }}
     >
       <div ref={lean}>
         <div className="lean">
-          <ViewTransition name={transitionName(card.cardId, grade?.key)} share="card" default="none">
-            <div className="case key mb-[3px]" data-tile={`${card.cardId}:${grade?.key ?? ''}`} data-current={current}>
-              <p className="num h-7 px-0.5 text-[15px] leading-7 font-bold">{grade?.label ?? '\u00a0'}</p>
-              <CardFace card={card} eager={eager} />
-            </div>
-          </ViewTransition>
+          <div className="case key mb-[3px]" data-tile={`${card.cardId}:${grade?.key ?? ''}`} data-current={current}>
+            <p className="num h-7 px-0.5 text-[15px] leading-7 font-bold">{grade?.label ?? '\u00a0'}</p>
+            <CardFace card={card} eager={eager} />
+          </div>
         </div>
       </div>
       <div className="mt-2 px-0.5 leading-snug">

@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { cardPath, recallCard } from '@/lib/client/cards.ts';
 import { useApi } from '@/lib/client/store.ts';
+import { plainClick } from '@/lib/click.ts';
 import { printedNo } from '@/lib/format.ts';
 import { CardPanel } from './card-panel.tsx';
 import type { PanelActions } from './card-panel.tsx';
@@ -20,12 +21,27 @@ export function CardView() {
   const [turn, setTurn] = useState(0);
   const raw = params.get('id') ?? '';
   if (!/^[1-9]\d{0,14}$/.test(raw)) return <Empty title={t('notFound')} role="alert" />;
-  return <CardLoader id={Number(raw)} wanted={params.get('g')} layout="page" turn={turn} onGrade={keepGrade} onVersion={(_card, _grade, direction) => setTurn(direction)} />;
+  return (
+    <CardLoader
+      id={Number(raw)}
+      wanted={params.get('g')}
+      layout="page"
+      turn={turn}
+      onGrade={(key) => show({ g: key })}
+      onVersion={(card, grade, direction, event) => {
+        setTurn(direction);
+        if (!plainClick(event)) return;
+        event.preventDefault();
+        show({ id: String(card.cardId), ...(grade ? { g: grade } : {}) });
+      }}
+    />
+  );
 }
 
-function keepGrade(key: string): void {
+// 换等级、换版本只改网址，不跳页，也不留历史记录
+function show(params: Record<string, string>): void {
   const url = new URL(window.location.href);
-  url.searchParams.set('g', key);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   window.history.replaceState(null, '', url);
 }
 

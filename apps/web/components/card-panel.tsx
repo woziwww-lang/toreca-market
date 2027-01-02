@@ -2,7 +2,7 @@
 
 import type { CardDetail, CardSummary, SkuSummary } from '@toreca/search';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, ViewTransition } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from '@/i18n/navigation.ts';
 import { cardPath, openedFromApp, rememberCard } from '@/lib/client/cards.ts';
@@ -14,7 +14,7 @@ import type { KeywordMode } from '@/lib/platforms.ts';
 import { BigCard } from './big-card.tsx';
 import { Button } from './button.tsx';
 import { CardFace } from './card-face.tsx';
-import { cardHref, transitionName, useLocalName, useVersionText } from './card-tile.tsx';
+import { cardHref, useLocalName, useVersionText } from './card-tile.tsx';
 import { CheckIcon, HeartIcon, OutIcon } from './icons.tsx';
 import { PlatformList } from './platform-list.tsx';
 import { MIN_SALES, Price } from './price.tsx';
@@ -46,7 +46,6 @@ export function CardPanel({ layout, card, data, sku: listed, wanted, turn, onGra
   const gradeText = useGradeText();
   const version = useVersionText();
   const localName = useLocalName();
-  const [openedAs] = useState(wanted); // 从列表放大过来的动画认这个名字，之后换等级不变
 
   const skus = data?.skus ?? (listed && skuKey(listed) === wanted ? [listed] : []);
   const sku = skus.find((s) => skuKey(s) === wanted) ?? skus.find((s) => s.watchId !== null) ?? skus[0];
@@ -64,25 +63,15 @@ export function CardPanel({ layout, card, data, sku: listed, wanted, turn, onGra
     if (layout === 'page' && openedFromApp()) title.current?.focus({ preventScroll: true });
   }, [layout]);
 
-  const big = (
-    <div data-hero={`${card.cardId}:${sku ? skuKey(sku) : ''}`}>
-      <div key={card.cardId} className="turn" data-turn={turn}>
-        <BigCard card={card} label={gradeLabel} />
-      </div>
-    </div>
-  );
 
   return (
     <article className={css.article}>
       <div className="big mx-auto">
-        {/* 右边那一栏不做放大动画：同一张卡在列表里也有，名字会重复 */}
-        {layout === 'pane' ? (
-          big
-        ) : (
-          <ViewTransition name={transitionName(card.cardId, openedAs ?? '')} share="card" default="none">
-            {big}
-          </ViewTransition>
-        )}
+        <div {...(layout === 'page' ? { 'data-hero': `${card.cardId}:${sku ? skuKey(sku) : ''}` } : {})}>
+          <div key={card.cardId} className="turn" data-turn={turn}>
+            <BigCard card={card} label={gradeLabel} />
+          </div>
+        </div>
       </div>
 
       <div className={`fade-in mt-2 grid min-w-0 grid-cols-1 content-start gap-4 sm:gap-5 ${css.rest}`}>
@@ -233,8 +222,7 @@ function Versions({ card, siblings, grade, onVersion }: { card: CardSummary; sib
               ) : (
                 <Link
                   href={cardHref(c.cardId, grade)}
-                  replace
-                  scroll={false}
+                  prefetch={false} // 换版本只改网址参数，不走路由
                   className="tile block"
                   onPointerEnter={ready}
                   onPointerDown={ready}

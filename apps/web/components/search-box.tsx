@@ -1,10 +1,10 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { usePathname, useRouter } from '@/i18n/navigation.ts';
+import { useBrowseParams } from '@/lib/client/browse.ts';
 import { addRecent } from '@/lib/client/recent.ts';
 import { CloseIcon, SearchIcon } from './icons.tsx';
 
@@ -27,7 +27,7 @@ function Box() {
   const t = useTranslations('search');
   const router = useRouter();
   const onSearchPage = usePathname() === '/search';
-  const q = useSearchParams().get('q') ?? '';
+  const q = useBrowseParams().get('q') ?? '';
   const input = useRef<HTMLInputElement>(null);
   const written = useRef(q); // 我们自己写进网址的词。和它不同，说明是后退或点了链接，这时才改输入框
   const composing = useRef(false);

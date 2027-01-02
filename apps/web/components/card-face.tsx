@@ -15,6 +15,7 @@ const shown = new Set<string>();
 export function CardFace({ card, size = 'tile', eager = false }: { card: CardSummary; size?: 'thumb' | 'tile' | 'large'; eager?: boolean }) {
   const t = useTranslations('card');
   const [failed, setFailed] = useState(false);
+  const seen = card.image !== null && shown.has(card.image.url);
   const name = card.characters[0] ? shortName(card.characters[0]) : card.nameJa;
   return (
     <div className="face" aria-hidden>
@@ -31,12 +32,12 @@ export function CardFace({ card, size = 'tile', eager = false }: { card: CardSum
           alt=""
           width={372}
           height={520}
-          loading={eager ? 'eager' : 'lazy'}
-          decoding={size === 'large' ? 'sync' : 'async'}
+          loading={eager || seen ? 'eager' : 'lazy'}
+          decoding={size === 'large' || seen ? 'sync' : 'async'}
           referrerPolicy="no-referrer"
           draggable={false}
           className="absolute inset-0 size-full object-cover"
-          data-loaded={shown.has(card.image.url) || undefined}
+          data-loaded={seen || undefined}
           onLoad={(e) => {
             shown.add(e.currentTarget.src);
             e.currentTarget.dataset['loaded'] = 'true';

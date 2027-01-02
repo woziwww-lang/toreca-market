@@ -2,12 +2,13 @@
 
 import type { CardSummary, SkuSummary } from '@toreca/search';
 import { useTranslations } from 'next-intl';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useBrowseParams, useCovered } from '@/lib/client/browse.ts';
 import { rememberCard } from '@/lib/client/cards.ts';
 import { nextIndex } from '@/lib/client/grid-keys.ts';
 import { useWide } from '@/lib/client/wide.ts';
+import { plainClick } from '@/lib/click.ts';
 import { CardLoader } from './card-view.tsx';
 import { CardTile, GRID } from './card-tile.tsx';
 
@@ -50,7 +51,7 @@ export function CardSplit({ heading, entries, children, dim = false, onOpen }: P
 
 // 选中哪张写在网址里（?card=7&g=PSA-10）：刷新、切换语言都还在。没写就是第一张
 function useSelection(entries: Entry[]): { cardId: number; grade: string | null; index: number } {
-  const params = useSearchParams();
+  const params = useBrowseParams();
   const raw = params.get('card') ?? '';
   const first = entries[0];
   if (!/^[1-9]\d{0,14}$/.test(raw)) return { cardId: first?.card.cardId ?? 0, grade: first?.grade?.key ?? null, index: 0 };
@@ -68,11 +69,9 @@ function select(cardId: number, grade: string | null): void {
   window.history.replaceState(null, '', url);
 }
 
-// 按住 Cmd、Ctrl 点是要开新标签页，照常让浏览器处理
-const plainClick = (e: MouseEvent) => e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
-
 function Tiles({ entries, wide, dim, onTurn, onOpen }: { entries: Entry[]; wide: boolean; dim: boolean; onTurn: (turn: number) => void; onOpen: (() => void) | undefined }) {
   const { index } = useSelection(entries);
+  const covered = useCovered();
   const list = useRef<HTMLUListElement>(null);
 
   function pick(i: number) {
@@ -98,11 +97,11 @@ function Tiles({ entries, wide, dim, onTurn, onOpen }: { entries: Entry[]; wide:
     pick(to);
   });
   useEffect(() => {
-    if (!wide) return;
+    if (!wide || covered) return;
     const listener = (e: KeyboardEvent) => press(e);
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
-  }, [wide]);
+  }, [wide, covered]);
 
   return (
     <ul ref={list} className={`${GRID} transition-opacity ${dim ? 'opacity-50' : ''}`}>

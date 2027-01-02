@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Link, usePathname } from '@/i18n/navigation.ts';
+import { Link } from '@/i18n/navigation.ts';
+import { useBrowsePath } from '@/lib/client/browse.ts';
 import { HomeIcon, SearchIcon, SettingsIcon } from './icons.tsx';
 
 const ITEMS = [
@@ -13,7 +14,7 @@ const ITEMS = [
 // 手机：固定在底部。装成主屏幕应用之后没有浏览器的返回键，靠它走动
 export function TabBar() {
   const t = useTranslations('app');
-  const pathname = usePathname();
+  const pathname = useBrowsePath();
   return (
     <nav aria-label={t('nav')} className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-ground pb-[env(safe-area-inset-bottom)] sm:hidden">
       {ITEMS.map(({ href, key, Icon }) => {
@@ -38,7 +39,7 @@ export function TabBar() {
 // 电脑：在页头里
 export function TopNav() {
   const t = useTranslations('app');
-  const pathname = usePathname();
+  const pathname = useBrowsePath();
   return (
     <nav aria-label={t('nav')} className="hidden gap-1 sm:flex">
       {ITEMS.map(({ href, key }) => (

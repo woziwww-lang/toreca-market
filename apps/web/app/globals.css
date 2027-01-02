@@ -187,11 +187,14 @@
 @keyframes breathe { 50% { opacity: 0.45; } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
 
-/* 点卡进单卡页：卡从列表的位置飞到大卡的位置，下面的内容淡入。返回时原路飞回，比打开快。
+/* 点卡进单卡页：卡从列表的位置飞到大卡的位置，下面的内容淡入。返回时原路飞回，比打开快（lib/client/card-motion.ts）。
    只有那张卡参与动画，页面本身不参与，所以动画没播完也能继续点别的 */
 :root { view-transition-name: none; }
 ::view-transition { pointer-events: none; }
 ::view-transition-group(*) { animation-duration: 0.34s; animation-timing-function: var(--spring); }
+/* 两头是同一张卡，只画到达的那一张，不叠两层，免得字有重影 */
+::view-transition-old(hero) { display: none; }
+::view-transition-new(hero) { animation: none; }
 html[data-nav="back"]::view-transition-group(*) { animation-duration: 0.24s; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
