@@ -48,3 +48,13 @@ test('明确要求重新取时不看新旧：关注之后首页要马上更新',
   await act(async () => load('/d'));
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
+
+test('断网没取到的，恢复联网后自己再取', async () => {
+  fetchMock.mockImplementationOnce(async () => Promise.reject(new TypeError('Failed to fetch')));
+  const { result } = renderHook(() => useApi<{ n: number }>('/e'));
+  await waitFor(() => expect(result.current.error?.code).toBe('offline'));
+  fetchMock.mockImplementation(async () => reply({ n: 5 }));
+  act(() => void window.dispatchEvent(new Event('online')));
+  await waitFor(() => expect(result.current.data).toEqual({ n: 5 }));
+  expect(result.current.error).toBeUndefined();
+});

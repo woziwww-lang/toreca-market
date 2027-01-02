@@ -82,6 +82,14 @@ export function useApi<T>(path: string | null, { keep = false } = {}): ApiState<
   useEffect(() => {
     if (path !== null) refresh(path);
   }, [path]);
+  // 断网时没取到的，一恢复联网就自己再取
+  const offline = entry?.error?.code === 'offline';
+  useEffect(() => {
+    if (!offline || path === null) return;
+    const retry = () => void load(path);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [offline, path]);
   useEffect(() => {
     previous.current = path === null ? undefined : ((entry?.data as T | undefined) ?? previous.current);
   }, [path, entry]);

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, ViewTransition } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from '@/i18n/navigation.ts';
-import { cardPath, rememberCard } from '@/lib/client/cards.ts';
+import { cardPath, openedFromApp, rememberCard } from '@/lib/client/cards.ts';
 import { skuKey, useGradeText } from '@/lib/client/grade.ts';
 import { prefetch } from '@/lib/client/store.ts';
 import { printedNo } from '@/lib/format.ts';
@@ -57,6 +57,13 @@ export function CardPanel({ layout, card, data, sku: listed, wanted, turn, onGra
   const [mode, setMode] = useState<KeywordMode>('name');
   const keyword = searchKeyword(card, sku ?? null, mode);
   const css = LAYOUT[layout];
+
+  // 从列表点进来时把焦点放到卡名上：读屏会念出是哪张卡，按 Tab 从这里接着走
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (layout === 'page' && openedFromApp()) title.current?.focus({ preventScroll: true });
+  }, [layout]);
+
   const big = (
     <div data-hero={`${card.cardId}:${sku ? skuKey(sku) : ''}`}>
       <div key={card.cardId} className="turn" data-turn={turn}>
@@ -86,7 +93,7 @@ export function CardPanel({ layout, card, data, sku: listed, wanted, turn, onGra
             {no && <span className="num text-[28px] leading-none">{no}</span>}
             {version(card)}
           </p>
-          <h1 className="mt-1.5 text-[17px] leading-snug font-bold sm:text-[19px]" lang="ja">
+          <h1 ref={title} tabIndex={-1} className="mt-1.5 text-[17px] leading-snug font-bold outline-none sm:text-[19px]" lang="ja">
             {card.nameJa}
           </h1>
           {!name.ja && <p className="text-quiet">{name.text}</p>}

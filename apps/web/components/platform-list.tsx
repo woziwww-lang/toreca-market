@@ -14,7 +14,7 @@ export function PlatformList({ keyword, heading, children }: { keyword: string; 
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {heading}
-        <div role="radiogroup" aria-label={t('listing')} className="seg w-48">
+        <div role="radiogroup" aria-label={t('listing')} className="seg w-48 max-w-full">
           {[false, true].map((value) => (
             <label key={String(value)}>
               <input type="radio" name="listing" className="sr-only" checked={sold === value} onChange={() => setSold(value)} />

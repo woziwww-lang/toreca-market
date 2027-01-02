@@ -15,7 +15,7 @@ export const isSearchable = (q: string) => [...q].length >= MIN_CHARS;
 
 export function SearchBox() {
   return (
-    <Suspense fallback={<div className="h-13" />}>
+    <Suspense fallback={<div className="h-14" />}>
       <Box />
     </Suspense>
   );
