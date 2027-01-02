@@ -72,6 +72,7 @@ function select(cardId: number, grade: string | null): void {
 function Tiles({ entries, wide, dim, onTurn, onOpen }: { entries: Entry[]; wide: boolean; dim: boolean; onTurn: (turn: number) => void; onOpen: (() => void) | undefined }) {
   const { index } = useSelection(entries);
   const covered = useCovered();
+  const [opened, setOpened] = useState<string>(); // 手机上刚点开的那张，返回时好找
   const list = useRef<HTMLUListElement>(null);
 
   function pick(i: number) {
@@ -113,9 +114,11 @@ function Tiles({ entries, wide, dim, onTurn, onOpen }: { entries: Entry[]; wide:
             {...(e.sku ? { sku: e.sku } : {})}
             eager={i < 4}
             current={wide && i === index}
+            marked={wide ? i === index : e.id === opened}
             onOpen={(event) => {
               onOpen?.();
-              if (!wide || !plainClick(event)) return;
+              if (!plainClick(event)) return;
+              if (!wide) return setOpened(e.id);
               event.preventDefault();
               pick(i);
             }}

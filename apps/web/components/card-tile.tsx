@@ -38,12 +38,13 @@ type Props = {
   sku?: SkuSummary; // 知道的话带到单卡页，一打开就完整
   eager?: boolean;
   current?: boolean; // 电脑上右边正在看的那张
+  marked?: boolean; // 画上框：电脑上正在看的、手机上刚点开的
   onOpen?: (e: MouseEvent<HTMLAnchorElement>) => void; // 调用了 preventDefault 就不进单卡页
   children?: ReactNode; // 价格
 };
 
 // 一张卡。图的下面固定三行：卡号、名字和版本、副标题。这三行是分清版本用的，不省略
-export function CardTile({ card, grade, sku, eager = false, current = false, onOpen, children }: Props) {
+export function CardTile({ card, grade, sku, eager = false, current = false, marked = current, onOpen, children }: Props) {
   const version = useVersionText()(card);
   const name = useLocalName()(card);
   const sub = epithet(card.nameJa);
@@ -63,7 +64,7 @@ export function CardTile({ card, grade, sku, eager = false, current = false, onO
       onFocus={ready}
       onClick={(e) => {
         rememberCard(card, sku);
-        rememberOpener(e.currentTarget);
+        rememberOpener(e.currentTarget, e.detail > 0);
         onOpen?.(e);
         if (e.defaultPrevented || !plainClick(e)) return;
         e.preventDefault();
@@ -71,8 +72,9 @@ export function CardTile({ card, grade, sku, eager = false, current = false, onO
       }}
     >
       <div ref={lean}>
-        <div className="lean">
-          <div className="case key mb-[3px]" data-tile={`${card.cardId}:${grade?.key ?? ''}`} data-current={current}>
+        {/* 框画在外面这层：卡飞走、飞回时框留在原地不动 */}
+        <div className="lean" data-marked={marked}>
+          <div className="case key mb-[3px]" data-tile={`${card.cardId}:${grade?.key ?? ''}`}>
             <p className="num h-7 px-0.5 text-[15px] leading-7 font-bold">{grade?.label ?? '\u00a0'}</p>
             <CardFace card={card} eager={eager} />
           </div>

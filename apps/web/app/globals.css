@@ -88,6 +88,9 @@
   }
   .key:active:not(:disabled, [aria-disabled="true"]), .tile:active .key { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); transition-duration: 0s; }
 
+  .key[data-settled] { transform: none !important; box-shadow: 0 3px 0 var(--edge) !important; transition: none !important; }
+  .tile[data-quiet] { outline: none; }
+
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 45px; margin-bottom: 3px; padding: 0 1.25rem; border-radius: 9px; font-weight: 700; line-height: 1.25; text-align: center; }
   .btn-primary { --edge: var(--c-act-edge); background: var(--c-act); color: var(--c-on-act); }
   .btn-primary:active { background: var(--c-act-press); }
@@ -156,7 +159,8 @@
   }
 
   /* 列表里的卡：鼠标移上去朝指针歪一点 */
-  .lean { --x: 0; --y: 0; transform: perspective(700px) rotateX(calc(var(--y) * -5deg)) rotateY(calc(var(--x) * 8deg)); }
+  .lean[data-marked="true"] { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+  .lean { border-radius: 10px; --x: 0; --y: 0; transform: perspective(700px) rotateX(calc(var(--y) * -5deg)) rotateY(calc(var(--x) * 8deg)); }
 
   /* 单卡页的大卡。--x --y 是角度（-1 到 1），--m 是光的强弱：正对着看时为 0，越斜越亮。都由 lib/client/tilt.ts 写 */
   .tilt { --x: 0; --y: 0; --m: 0; position: relative; transform: perspective(900px) rotateX(calc(var(--y) * -8deg)) rotateY(calc(var(--x) * 15deg)); will-change: transform; }

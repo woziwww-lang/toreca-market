@@ -30,9 +30,19 @@ function fly(from: HTMLElement, act: () => void, until: () => boolean, to: () =>
     });
 }
 
+// 换网址的那一刻，iPhone 会给列表拍一张截图，滑动返回时先放这张。
+// 所以换网址之前，列表要已经是返回后的样子：框已经在这张卡上，卡也从按下的位置弹回来了，不然截图撤掉时会跳一下。
 export function openWithMotion(tile: HTMLElement | null, open: () => void): void {
-  if (!tile || !canFly()) return open();
-  fly(tile, open, () => hero() !== null, hero);
+  if (!tile) return open();
+  tile.dataset['settled'] = '';
+  setTimeout(() => delete tile.dataset['settled'], 600);
+  // 先画满两帧再换网址，约 0.03 秒，手上感觉不到
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (canFly()) fly(tile, open, () => hero() !== null, hero);
+      else open();
+    }),
+  );
 }
 
 export function backWithMotion(back: () => void): void {
