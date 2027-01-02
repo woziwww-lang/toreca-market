@@ -51,7 +51,7 @@ function useTitle(card: CardSummary | undefined): void {
 function Skeleton() {
   const t = useTranslations();
   return (
-    <div className="mx-auto w-50 pt-1 md:mx-0 md:w-75 md:pt-8">
+    <div className="big mx-auto pt-1 md:mx-0 md:pt-8">
       <span className="sr-only">{t('loading')}</span>
       <div className="case">
         <div className="h-8" />

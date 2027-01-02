@@ -48,8 +48,8 @@ export function CardPanel({ card, data, wanted, onGrade, children }: Props) {
   const keyword = searchKeyword(card, sku ?? null, mode);
 
   return (
-    <article className="max-w-5xl pt-1 md:grid md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-x-14 md:pt-8">
-      <div className="mx-auto w-50 md:w-full">
+    <article className="max-w-5xl pt-1 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-14 md:pt-8">
+      <div className="big mx-auto">
         <ViewTransition name={transitionName(card.cardId, openedAs ?? '')} share="card" default="none">
           <div data-hero={`${card.cardId}:${sku ? skuKey(sku) : ''}`}>
             <div key={card.cardId} className="turn" data-turn={turn}>
