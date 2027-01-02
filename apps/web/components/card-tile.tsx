@@ -1,11 +1,12 @@
 'use client';
 
-import type { CardSummary } from '@toreca/search';
+import type { CardSummary, SkuSummary } from '@toreca/search';
 import { useLocale, useTranslations } from 'next-intl';
 import { ViewTransition } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation.ts';
-import { rememberCard } from '@/lib/client/cards.ts';
+import { cardPath, rememberCard } from '@/lib/client/cards.ts';
+import { prefetch } from '@/lib/client/store.ts';
 import { CardFace } from './card-face.tsx';
 import { epithet, printedNo, versionKeys } from '@/lib/format.ts';
 
@@ -32,28 +33,33 @@ export const transitionName = (cardId: number, grade = '') => `card-${cardId}-${
 type Props = {
   card: CardSummary;
   grade?: { key: string; label: string } | undefined; // 印在壳的上沿；搜索时没写等级就不显示
+  sku?: SkuSummary; // 知道的话带到单卡页，一打开就完整
   eager?: boolean;
   onOpen?: () => void;
   children?: ReactNode; // 价格
 };
 
 // 一张卡。图的下面固定三行：卡号、名字和版本、副标题。这三行是分清版本用的，不省略
-export function CardTile({ card, grade, eager = false, onOpen, children }: Props) {
+export function CardTile({ card, grade, sku, eager = false, onOpen, children }: Props) {
   const version = useVersionText()(card);
   const name = useLocalName()(card);
   const sub = epithet(card.nameJa);
   const no = printedNo(card.cardNo);
+  const ready = () => void prefetch(cardPath(card.cardId)); // 指针靠近、手指按下时就去取，松手时多半已经到了
   return (
     <Link
       href={cardHref(card.cardId, grade?.key)}
       className="tile block rounded-[10px]"
+      onPointerEnter={ready}
+      onPointerDown={ready}
+      onFocus={ready}
       onClick={() => {
-        rememberCard(card);
+        rememberCard(card, sku);
         onOpen?.();
       }}
     >
       <ViewTransition name={transitionName(card.cardId, grade?.key)} share="card" default="none">
-        <div className="case key mb-[3px]">
+        <div className="case key mb-[3px]" data-tile={`${card.cardId}:${grade?.key ?? ''}`}>
           <p className="num h-7 px-0.5 text-[15px] leading-7 font-bold">{grade?.label ?? '\u00a0'}</p>
           <CardFace card={card} eager={eager} />
         </div>

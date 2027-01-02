@@ -15,6 +15,7 @@ export interface WatchItem {
   grader: Grader;
   gradeCode: string;
   gradeLabel: string;
+  condition: string | null;
   maxPriceJpy: number | null;
   soldMedian90d: number | null;
   soldCount90d: number;
@@ -28,6 +29,7 @@ interface Row extends CardRow {
   grade: number | null;
   qualifier: string | null;
   label: string;
+  condition: string | null;
   sold_median_90d: number | null;
   sold_n_90d: number | null;
 }
@@ -35,7 +37,7 @@ interface Row extends CardRow {
 export async function listWatches(ctx: ServiceContext): Promise<WatchItem[]> {
   const { rows } = await ctx.db.query<Row>(
     `select w.watch_id, w.max_price_jpy, ${CARD_COLUMNS},
-            s.sku_id, s.grader, s.grade, s.qualifier, g.label,
+            s.sku_id, s.grader, s.grade, s.qualifier, s.condition, g.label,
             st.sold_median_90d, st.sold_n_90d
      from watch w
      join sku s using (sku_id)
@@ -52,6 +54,7 @@ export async function listWatches(ctx: ServiceContext): Promise<WatchItem[]> {
     grader: r.grader,
     gradeCode: gradeCode(r.grader, r.grade ?? undefined, r.qualifier ?? undefined),
     gradeLabel: r.label,
+    condition: r.condition,
     maxPriceJpy: r.max_price_jpy,
     soldMedian90d: r.sold_median_90d,
     soldCount90d: r.sold_n_90d ?? 0,

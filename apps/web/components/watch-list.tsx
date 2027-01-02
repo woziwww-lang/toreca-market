@@ -2,12 +2,16 @@
 
 import type { WatchItem } from '@toreca/search';
 import { useTranslations } from 'next-intl';
-import { useApi } from '@/lib/client/store.ts';
+import { useEffect } from 'react';
+import { cardPath } from '@/lib/client/cards.ts';
+import { prefetch, useApi } from '@/lib/client/store.ts';
 import { skuKey, useGradeText } from '@/lib/client/grade.ts';
 import { CardTile, GRID, TileSkeleton } from './card-tile.tsx';
 import { Empty } from './empty.tsx';
 import { LoadError } from './load-error.tsx';
 import { Price } from './price.tsx';
+
+const PREFETCH = 12; // 关注的卡最常被点开，空闲时先取好前面这些
 
 export function WatchList() {
   const t = useTranslations('watch');
@@ -16,6 +20,20 @@ export function WatchList() {
   const { data, error, loading, reload } = useApi<{ items: WatchItem[] }>('/api/v1/watches');
   const items = data?.items;
   const anySales = items?.some((w) => w.soldCount90d > 0) ?? true;
+
+  useEffect(() => {
+    if (!items) return;
+    let stop = false;
+    void (async () => {
+      for (const id of new Set(items.slice(0, PREFETCH).map((w) => w.card.cardId))) {
+        if (stop) return;
+        await prefetch(cardPath(id)); // 一张一张来，不和用户点开的抢
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [items]);
 
   return (
     <section aria-labelledby="watch-title" aria-busy={loading}>
@@ -49,7 +67,7 @@ export function WatchList() {
         <ul className={GRID}>
           {items.map((w, i) => (
             <li key={w.watchId}>
-              <CardTile card={w.card} grade={{ key: skuKey(w), label: gradeText(w) }} eager={i < 4}>
+              <CardTile card={w.card} grade={{ key: skuKey(w), label: gradeText(w) }} sku={w} eager={i < 4}>
                 <Price median={w.soldMedian90d} count={w.soldCount90d} quietWhenNone={!anySales} />
               </CardTile>
             </li>

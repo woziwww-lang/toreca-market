@@ -10,9 +10,11 @@ interface Entry {
   data?: unknown;
   error?: ApiError;
   loading: boolean;
+  at?: number; // data 是什么时候取到的
 }
 
 const MAX_ENTRIES = 60;
+const FRESH = 10_000; // 毫秒。刚预先取过的，打开时不再取一遍
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 
@@ -34,13 +36,25 @@ function subscribe(listener: () => void): () => void {
 export async function load(path: string): Promise<void> {
   const before = entries.get(path);
   if (before?.loading) return;
-  put(path, { ...(before?.data === undefined ? {} : { data: before.data }), loading: true });
+  put(path, { ...(before?.data === undefined ? {} : { data: before.data, at: before.at ?? 0 }), loading: true });
   try {
-    put(path, { data: await api(path), loading: false });
+    put(path, { data: await api(path), loading: false, at: Date.now() });
   } catch (e) {
     const data = entries.get(path)?.data;
     put(path, { ...(data === undefined ? {} : { data }), error: e instanceof ApiError ? e : new ApiError('internal'), loading: false });
   }
+}
+
+// 猜到用户要点开，先取好。失败不留记录，真的打开时会再取一次
+export async function prefetch(path: string): Promise<void> {
+  if (entries.has(path)) return;
+  await load(path);
+  if (entries.get(path)?.data === undefined) entries.delete(path);
+}
+
+function refresh(path: string): void {
+  const at = entries.get(path)?.at ?? 0;
+  if (Date.now() - at > FRESH) void load(path);
 }
 
 export function patch<T>(path: string, update: (data: T) => T): void {
@@ -66,7 +80,7 @@ export function useApi<T>(path: string | null, { keep = false } = {}): ApiState<
   const previous = useRef<T | undefined>(undefined);
 
   useEffect(() => {
-    if (path !== null) void load(path);
+    if (path !== null) refresh(path);
   }, [path]);
   useEffect(() => {
     previous.current = path === null ? undefined : ((entry?.data as T | undefined) ?? previous.current);

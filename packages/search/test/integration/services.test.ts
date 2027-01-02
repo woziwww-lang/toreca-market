@@ -33,6 +33,7 @@ test('关注列表：7 条，带版本属性和档位写法', { skip }, async ()
   assert.equal(sp?.card.nameEn, 'Scarlet Ikaruga Wistaria');
   assert.equal(items.filter((i) => i.card.cardNo === 'E-99').length, 2);
   assert.equal(typeof sp?.card.cardId, 'number');
+  assert.equal(sp?.condition, null);
 });
 
 test('单卡：规格、关注状态、其他版本', { skip }, async () => {
@@ -43,6 +44,8 @@ test('单卡：规格、关注状态、其他版本', { skip }, async () => {
   assert.equal(d.skus[0]?.watchId, sp?.watchId);
   assert.equal(d.skus.at(-1)?.grader, 'RAW');
   assert.deepEqual(d.siblings.map((c) => c.cardNo), ['LO-6408', 'LO-6470-K']);
+  // 列表里给的张数必须和单卡页真正显示的一致，否则预留的位置会跳
+  for (const i of await listWatches(ctx)) assert.equal(i.card.siblingCount, (await getCard(ctx, i.card.cardId)).siblings.length, i.card.cardNo);
   await assert.rejects(getCard(ctx, 999_999), /card not found/);
 });
 

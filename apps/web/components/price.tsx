@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { yen } from '@/lib/format.ts';
 
 // 少于 3 笔不算中位数，但要说明白有几笔，不当成没有
-const MIN_SALES = 3;
+export const MIN_SALES = 3;
 
 // 黄色值札只写成交价，旁边一定写明是什么价、几笔
 export function Price({ median, count, quietWhenNone = false }: { median: number | null; count: number; quietWhenNone?: boolean }) {

@@ -24,6 +24,8 @@
   --c-ok: light-dark(#16794a, #6ad29c);
   --c-warn: light-dark(#8a5a00, #f0c36a);
   --c-bad: light-dark(#b3261e, #ff8f85);
+  /* 起步快、收尾稳的弹簧曲线，卡的移动和翻转都用它 */
+  --spring: linear(0, 0.046, 0.168, 0.328, 0.494, 0.645, 0.768, 0.862, 0.927, 0.967, 0.989, 1);
 }
 
 @theme inline {
@@ -69,6 +71,10 @@
 }
 
 @layer components {
+  /* 变粗时宽度不变：底下垫一份看不见的粗体把宽度撑好 */
+  .steady { display: inline-grid; }
+  .steady::after { content: attr(data-text); height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
+
   /* 标题字体只含 lib/title-keys.json 里那些句子的字，别的文字不要用这个类 */
   .title { font-family: var(--font-title), var(--font-body); font-weight: 400; line-height: 1.2; }
   /* 卡号、等级、价格：窄体数字，像标签上的印刷字 */
@@ -122,6 +128,16 @@
   .case[data-current="true"] { outline: 3px solid var(--c-ink); outline-offset: 2px; }
   .face { position: relative; overflow: hidden; aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; background: var(--c-line); }
 
+  /* 图到了才淡入；缓存里有的直接显示。「图是某某的」跟着图一起出来，不压在空卡的名字上 */
+  .face :is(img, .note) { opacity: 0; transition: opacity 0.16s ease-out; }
+  .face :is(img[data-loaded], img[data-loaded] ~ .note) { opacity: 1; }
+
+  .fade-in { animation: fade-in 0.18s ease-out; }
+
+  /* 换版本：大卡原地翻过来 */
+  .turn:not([data-turn="0"]) { animation: turn 0.36s var(--spring); }
+  .turn[data-turn="-1"] { --from: 38deg; }
+
   .spinner { width: 16px; height: 16px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
   .skeleton { border-radius: 4px; background: var(--c-line); animation: breathe 1.6s ease-in-out infinite; }
 
@@ -136,16 +152,23 @@
     .key:active, .tile:active .key { transform: none !important; }
     .seg > :active, .chip:active { transform: none; }
     .tilt { transform: none; }
+    .turn, .fade-in { animation: none !important; }
+    .face :is(img, .note) { transition: none; }
     .spinner, .skeleton { animation-duration: 3s; }
   }
 }
+@keyframes turn { from { opacity: 0.35; transform: perspective(900px) rotateY(var(--from, -38deg)); } }
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes spin { to { transform: rotate(1turn); } }
 @keyframes breathe { 50% { opacity: 0.45; } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
 
-/* 点卡进单卡页时，卡从列表的位置放大到大卡的位置。其他内容直接切换 */
-::view-transition-group(*) { animation-duration: 0.22s; }
-::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+/* 点卡进单卡页：卡从列表的位置飞到大卡的位置，下面的内容淡入。返回时原路飞回，比打开快。
+   只有那张卡参与动画，页面本身不参与，所以动画没播完也能继续点别的 */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 0.34s; animation-timing-function: var(--spring); }
+html[data-nav="back"]::view-transition-group(*) { animation-duration: 0.24s; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

@@ -22,6 +22,7 @@ export interface CardSummary {
   finish: 'FOIL' | null;
   signatureKind: 'FOIL_STAMPED' | 'AUTOGRAPH' | null;
   distribution: string;
+  siblingCount: number; // 单卡页「同角色的卡」有几张，数据没到时先按这个留好位置
 }
 
 export interface SkuSummary {
@@ -55,7 +56,16 @@ export interface CardRow {
   finish: CardSummary['finish'];
   signature_kind: CardSummary['signatureKind'];
   distribution: string;
+  sibling_count: number;
 }
+
+const SIBLING_LIMIT = 24;
+
+// 同一角色的其他卡、同卡号的其他版本。self 是 card_id 的写法，别名 o 是另一张
+const isSibling = (self: string) => `o.card_id <> ${self}
+         and (exists (select 1 from card_character a join card_character b using (character_id)
+                      where a.card_id = ${self} and b.card_id = o.card_id)
+              or (o.game, o.card_no) = (select game, card_no from card where card_id = ${self}))`;
 
 // 放在 select 里，要求 card 表的别名是 c
 export const CARD_COLUMNS = `
@@ -65,7 +75,8 @@ export const CARD_COLUMNS = `
                        where cc.card_id = c.card_id)) as name_en,
   array(select ch.name_ja from card_character cc join character ch using (character_id)
         where cc.card_id = c.card_id order by cc.position) as characters,
-  c.rarity, c.is_parallel, c.finish, c.signature_kind, c.distribution`;
+  c.rarity, c.is_parallel, c.finish, c.signature_kind, c.distribution,
+  (select count(*) from (select 1 from card o where ${isSibling('c.card_id')} limit ${SIBLING_LIMIT}) x) as sibling_count`;
 
 export function toSummary(r: CardRow): CardSummary {
   return {
@@ -81,11 +92,10 @@ export function toSummary(r: CardRow): CardSummary {
     finish: r.finish,
     signatureKind: r.signature_kind,
     distribution: r.distribution,
+    siblingCount: Number(r.sibling_count),
     image: cardImage({ game: r.game, cardNo: r.card_no, isParallel: r.is_parallel }),
   };
 }
-
-const SIBLING_LIMIT = 24;
 
 export async function getCard(ctx: ServiceContext, cardId: number): Promise<CardDetail> {
   const [card, skus, siblings] = await Promise.all([
@@ -116,10 +126,7 @@ export async function getCard(ctx: ServiceContext, cardId: number): Promise<Card
     ),
     ctx.db.query<CardRow>(
       `select ${CARD_COLUMNS} from card c
-       where c.card_id <> $1
-         and (exists (select 1 from card_character a join card_character b using (character_id)
-                      where a.card_id = $1 and b.card_id = c.card_id)
-              or (c.game, c.card_no) = (select game, card_no from card where card_id = $1))
+       where c.card_id in (select o.card_id from card o where ${isSibling('$1')})
        order by c.card_no, c.is_parallel, c.card_id
        limit ${SIBLING_LIMIT}`,
       [cardId],
