@@ -2,62 +2,60 @@
 
 import type { WatchItem } from '@toreca/search';
 import { useTranslations } from 'next-intl';
-import { useApi } from '@/lib/client/use-api.ts';
-import { CardLabel, LabelSkeleton, PriceTag, yen } from './card-label.tsx';
+import { useApi } from '@/lib/client/store.ts';
+import { skuKey, useGradeText } from '@/lib/client/grade.ts';
+import { CardTile, GRID, TileSkeleton } from './card-tile.tsx';
+import { Empty } from './empty.tsx';
 import { LoadError } from './load-error.tsx';
-
-const GRID = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3';
+import { Price } from './price.tsx';
 
 export function WatchList() {
   const t = useTranslations('watch');
   const tl = useTranslations();
-  const state = useApi<{ items: WatchItem[] }>('/api/v1/watches');
+  const gradeText = useGradeText();
+  const { data, error, loading, reload } = useApi<{ items: WatchItem[] }>('/api/v1/watches');
+  const items = data?.items;
+  const anySales = items?.some((w) => w.soldCount90d > 0) ?? true;
 
   return (
-    <section aria-labelledby="watch-title" aria-busy={state.status === 'loading'}>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 id="watch-title" className="text-[18px] font-bold">
+    <section aria-labelledby="watch-title" aria-busy={loading}>
+      <div className="mt-4 mb-4 flex flex-wrap items-baseline gap-x-3 sm:mt-8">
+        <h1 id="watch-title" className="title text-[27px] sm:text-[32px]">
           {t('title')}
-        </h2>
-        {state.status === 'ok' && state.data.items.length > 0 && (
-          <p className="text-[14px] text-quiet">{t('count', { count: state.data.items.length })}</p>
+        </h1>
+        {items && items.length > 0 && (
+          <p className="text-quiet">
+            {t('count', { count: items.length })}
+            {/* 都没有成交时在这里说一次，不在每张卡下面重复 */}
+            {!anySales && <span className="ml-3">{t('noSales')}</span>}
+          </p>
         )}
       </div>
-      {state.status === 'loading' && (
+      {!items && !error && (
         <div className={GRID}>
           <span className="sr-only">{tl('loading')}</span>
           {Array.from({ length: 6 }, (_, i) => (
-            <LabelSkeleton key={i} />
+            <TileSkeleton key={i} />
           ))}
         </div>
       )}
-      {state.status === 'error' && <LoadError error={state.error} onRetry={state.reload} />}
-      {state.status === 'ok' &&
-        (state.data.items.length === 0 ? (
-          <p className="text-quiet">{t('empty')}</p>
-        ) : (
-          <ul className={GRID}>
-            {state.data.items.map((w) => (
-              <li key={w.watchId}>
-                <CardLabel card={w.card} grade={{ grader: w.grader, text: w.gradeLabel.replace(`${w.grader} `, '') }}>
-                  <Price item={w} />
-                </CardLabel>
-              </li>
-            ))}
-          </ul>
-        ))}
+      {!items && error && <LoadError error={error} retrying={loading} onRetry={reload} />}
+      {items?.length === 0 && (
+        <Empty title={t('emptyTitle')}>
+          <p>{t('emptyHint')}</p>
+        </Empty>
+      )}
+      {items && items.length > 0 && (
+        <ul className={GRID}>
+          {items.map((w, i) => (
+            <li key={w.watchId}>
+              <CardTile card={w.card} grade={{ key: skuKey(w), label: gradeText(w) }} eager={i < 4}>
+                <Price median={w.soldMedian90d} count={w.soldCount90d} quietWhenNone={!anySales} />
+              </CardTile>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
-  );
-}
-
-function Price({ item }: { item: WatchItem }) {
-  const t = useTranslations('watch');
-  if (item.soldMedian90d === null || item.soldCount90d < 3) return <p className="text-quiet">{t('noSales')}</p>;
-  return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="text-quiet">{t('median')}</span>
-      <PriceTag>{yen(item.soldMedian90d)}</PriceTag>
-      <span className="text-quiet">{t('sales', { count: item.soldCount90d })}</span>
-    </p>
   );
 }

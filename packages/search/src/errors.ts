@@ -3,6 +3,7 @@
 export type ErrorCode =
   | 'invalid_input'
   | 'not_found'
+  | 'unauthorized' // 没登录或登录过期
   | 'forbidden'
   | 'not_configured' // 缺环境变量
   | 'quota_exhausted'
@@ -11,6 +12,7 @@ export type ErrorCode =
 const STATUS: Readonly<Record<ErrorCode, number>> = {
   invalid_input: 400,
   not_found: 404,
+  unauthorized: 401,
   forbidden: 403,
   not_configured: 503,
   quota_exhausted: 429,

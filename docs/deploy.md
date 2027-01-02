@@ -76,13 +76,20 @@ select count(*) from watch;  -- 7
 Vercel 项目 `toreca-search`（团队 morimogu）连到这个仓库，Root Directory 是 `apps/web`。推到 `main` 部署正式网址，推到别的分支生成预览网址。
 函数放在新加坡（`sin1`），和 Neon 同一区域。
 
-### 登录保护
+### 登录
 
-Settings → Deployment Protection → Vercel Authentication 选 **All Deployments**，正式网址也要登录你的 Vercel 账号才能打开。
-程序自己没有口令，所以新版上线之前必须先打开这一项；`worker.yml` 每轮会检查它还在不在。
+正式网站用 Google 登录，只放行 `ALLOWED_EMAILS` 里的邮箱，登录状态保留 90 天。4 个变量没填全时，所有数据接口一律返回 503，不会公开。
+预览网址继续由 Vercel 把门：Settings → Deployment Protection 保持默认的 **Standard Protection**，不要改成 None。
 
-同一页的 Protection Bypass for Automation 生成一个密钥，填进 GitHub Secrets 的 `VERCEL_BYPASS`，给 worker 检查网站用。
-拿到它就能绕过登录，不要放进网址或日志；泄露了就在这里重新生成。
+在 [Google Cloud Console](https://console.cloud.google.com/auth/clients) 建凭证：
+
+1. 新建一个项目（名字随意），按提示填应用名称和自己的邮箱，用户类型选 External。
+2. Audience 页面的 Test users 加上自己的 Gmail。保持 Testing 状态就行，不用发布、不用审核。
+3. Clients → Create client，类型选 Web application，Authorized redirect URIs 填 `https://toreca-search.vercel.app/api/auth/callback`，一个字都不能差。
+4. 把 Client ID 和 Client secret 填进 Vercel 的环境变量（见下表）。
+
+要让所有设备退出登录：换掉 `AUTH_SECRET` 再重新部署。改 `ALLOWED_EMAILS` 也要重新部署才生效。
+不要把正式网站回滚到没有登录功能的旧版本。
 
 ### 环境变量
 
@@ -91,6 +98,9 @@ Settings → Environment Variables。GitHub Secrets 读不到，要另外填。P
 | 变量 | Production | Preview | 没有时 |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | 正式库 `small-dust-62232719` 的连接串（带 `-pooler`） | 预览库 `damp-hall-87360217` 的连接串（带 `-pooler`） | 页面能打开，数据显示「服务器还没设置完」 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 上面第 4 步的两个值 | 不填 | 正式网站全部拒绝访问 |
+| `AUTH_SECRET` | 随机字符串，至少 32 位：`openssl rand -base64 33` | 不填 | 同上 |
+| `ALLOWED_EMAILS` | 你的 Gmail，多个用逗号隔开 | 不填 | 同上 |
 | `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` | 同一对 | 同一对 | 通知不能用 |
 | `BRAVE_API_KEY` | 正式用的 key | 另一个 key | 平台结果不能用（阶段 3 起） |
 | `BRAVE_MONTHLY_LIMIT` | 950 | 50 | 默认 950 |

@@ -13,18 +13,17 @@ export function ThemePicker() {
   useEffect(() => setTheme(readTheme()), []);
 
   return (
-    <fieldset>
-      <legend className="mb-3 text-[18px] font-bold">{t('theme')}</legend>
-      <div className="flex flex-wrap gap-2">
+    <section aria-labelledby="theme-title">
+      <h2 id="theme-title" className="title mb-3 text-[22px]">
+        {t('theme')}
+      </h2>
+      <div role="radiogroup" aria-labelledby="theme-title" className="seg max-w-md">
         {THEMES.map((value) => (
-          <label
-            key={value}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-sleeve px-4 has-checked:border-navy has-checked:bg-tint has-checked:font-semibold has-checked:text-navy has-focus-visible:outline-2 has-focus-visible:outline-navy"
-          >
+          <label key={value}>
             <input
               type="radio"
               name="theme"
-              className="accent-navy"
+              className="sr-only"
               checked={theme === value}
               onChange={() => {
                 applyTheme(value);
@@ -35,6 +34,6 @@ export function ThemePicker() {
           </label>
         ))}
       </div>
-    </fieldset>
+    </section>
   );
 }

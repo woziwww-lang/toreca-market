@@ -16,7 +16,7 @@ export default function NotFound() {
             <p key={href} lang={lang}>
               {m.error.pageNotFound}
               <br />
-              <a className="text-navy underline underline-offset-4" href={href}>
+              <a className="font-bold underline underline-offset-4" href={href}>
                 {m.error.backHome}
               </a>
             </p>

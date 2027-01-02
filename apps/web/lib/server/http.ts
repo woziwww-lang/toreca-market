@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { ServiceError } from '@toreca/search';
 import type { ErrorCode, ServiceContext } from '@toreca/search';
+import { requireOwner } from './auth.ts';
 import { getDb } from './db.ts';
 
 const MAX_BODY = 64 * 1024;
@@ -15,19 +16,23 @@ interface Schema<T> {
 export type Problem = { type: string; title: string; status: number; code: ErrorCode | 'internal'; requestId: string };
 
 interface RouteOptions {
-  // 存活检查给机器用，不查来源；其余接口只接受本站页面发出的请求
-  sameOrigin?: boolean;
+  // 存活检查给机器用，不查来源也不要登录；其余接口只接受本站页面发出、已登录的请求
+  open?: boolean;
 }
 
-type Handler = (request: Request, ctx: ServiceContext) => Promise<unknown>;
+type Params = Record<string, string>;
+type Handler = (request: Request, ctx: ServiceContext, params: Params) => Promise<unknown>;
 
 // 处理函数返回普通对象就转成 JSON，返回 undefined 就是 204
-export function route(handler: Handler, { sameOrigin = true }: RouteOptions = {}) {
-  return async (request: Request): Promise<Response> => {
+export function route(handler: Handler, { open = false }: RouteOptions = {}) {
+  return async (request: Request, segment?: { params: Promise<Params> }): Promise<Response> => {
     const requestId = request.headers.get('x-vercel-id')?.split('::').pop() ?? randomUUID();
     const started = Date.now();
     try {
-      if (sameOrigin && !isSameOrigin(request)) throw new ServiceError('forbidden', 'cross-site request');
+      if (!open) {
+        if (!isSameOrigin(request)) throw new ServiceError('forbidden', 'cross-site request');
+        await requireOwner(request);
+      }
       const ctx: ServiceContext = {
         db: { query: (sql, params) => getDb().query(sql, params) }, // 用到才连
         actor: 'owner',
@@ -35,7 +40,7 @@ export function route(handler: Handler, { sameOrigin = true }: RouteOptions = {}
         requestId,
         now: () => new Date(),
       };
-      const body = await handler(request, ctx);
+      const body = await handler(request, ctx, (await segment?.params) ?? {});
       return body === undefined
         ? new Response(null, { status: 204, headers: headers(requestId) })
         : Response.json(body, { headers: headers(requestId) });
@@ -77,11 +82,18 @@ export async function readJson<T>(request: Request, schema: Schema<T>): Promise<
   return parsed.data;
 }
 
+// 网址里的编号：只接受正整数
+export function readId(raw: string | undefined): number {
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new ServiceError('invalid_input', 'invalid id');
+  return id;
+}
+
 function headers(requestId: string): Record<string, string> {
   return { 'cache-control': 'private, no-store', 'x-request-id': requestId };
 }
 
-function problem(e: unknown, request: Request, requestId: string, ms: number): Response {
+export function problem(e: unknown, request: Request, requestId: string = randomUUID(), ms = 0): Response {
   const known = e instanceof ServiceError ? e : null;
   const status = known?.status ?? 500;
   const code = known?.code ?? 'internal';

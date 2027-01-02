@@ -8,7 +8,7 @@ type Props = { params: Promise<{ locale: Locale }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale: (await params).locale, namespace: 'search' });
-  return { title: t('submit') };
+  return { title: t('title') };
 }
 
 export default async function SearchPage({ params }: Props) {

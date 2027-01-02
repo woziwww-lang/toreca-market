@@ -3,49 +3,95 @@
     "name": "卡牌搜索",
     "description": "找リセ和フュージョンワールド的评级卡，先分清版本",
     "skip": "跳到正文",
-    "settings": "设置",
+    "nav": "主导航",
     "home": "首页",
-    "language": "语言"
+    "search": "搜索",
+    "settings": "设置",
+    "language": "语言",
+    "back": "返回"
   },
   "search": {
-    "title": "想找哪张卡",
+    "title": "搜索",
     "label": "卡名或卡号",
-    "placeholder": "例：斑鳩 SP PSA10",
+    "placeholder": "卡名、卡号、角色",
     "submit": "搜索",
-    "examples": "试试",
-    "resultTitle": "「{query}」的候选",
-    "resultCount": "{count, plural, =0 {没有找到} other {# 张候选}}",
-    "chooseVersion": "同一张卡的不同版本，价格不一样。",
-    "emptyHint": "试试卡号（比如 LO-6408）或角色名。现在卡库里有 11 张卡。",
-    "tooShort": "至少输入 2 个字。",
-    "platformSoon": "各平台的搜索结果在下一阶段加上。",
-    "wanted": "你搜的等级"
+    "clear": "清空输入",
+    "recent": "最近搜过",
+    "removeRecent": "从记录里删掉「{query}」",
+    "clearRecent": "全部清除",
+    "byCharacter": "按角色找",
+    "cards": "{count} 张",
+    "resultCount": "{count, plural, =0 {没有找到} other {找到 # 张}}",
+    "chooseVersion": "版本不同，价格也不同，先核对卡号和版本。",
+    "emptyTitle": "没有找到「{query}」",
+    "emptyHint": "试试卡号（比如 LO-6408）或角色名，也可以用原来的词直接去各平台搜。",
+    "tooShort": "至少输入 2 个字。"
   },
   "watch": {
     "title": "关注的卡",
     "count": "{count} 张",
-    "empty": "还没有关注的卡。",
-    "noSales": "暂无成交（0 笔）",
-    "median": "成交中位数（90 天）",
-    "sales": "{count} 笔成交",
-    "target": "目标价"
+    "emptyTitle": "还没有关注的卡",
+    "emptyHint": "搜到想要的卡，点「关注」，就会出现在这里。",
+    "noSales": "都还没有成交记录",
+    "add": "关注 {grade}",
+    "on": "已关注",
+    "added": "已关注",
+    "removed": "已取消关注",
+    "undo": "撤销",
+    "failed": "没有成功，请再试一次。"
+  },
+  "price": {
+    "median": "90 天中位数",
+    "sales": "{count} 笔",
+    "few": "成交 {count} 笔，太少，不算中位数",
+    "none": "还没有成交记录"
   },
   "card": {
     "raw": "裸卡",
-    "unverified": "未和官方核对",
+    "condition": "品相 {condition}",
+    "NORMAL": "普通版",
+    "PARALLEL": "平行版 ★",
     "FOIL_STAMPED": "烫印签名",
     "AUTOGRAPH": "亲笔签名",
-    "PARALLEL": "平行版",
     "FOIL": "烫印",
     "TOP_PRIZE": "上位奖",
-    "TWO_LOSS_AWARD": "2 败奖"
+    "TWO_LOSS_AWARD": "2 败奖",
+    "SET": "套装收录",
+    "versions": "同角色的卡",
+    "grades": "等级",
+    "current": "正在看",
+    "watched": "已关注",
+    "product": "收录",
+    "find": "去平台找",
+    "keyword": "关键词",
+    "byName": "按卡名",
+    "byNumber": "按卡号",
+    "copy": "复制",
+    "copied": "已复制",
+    "onSale": "在售",
+    "sold": "成交",
+    "mercari": "去メルカリ找",
+    "opens": "在新页面打开",
+    "noImage": "官网没有这张卡的图",
+    "imageFailed": "图片没有加载出来",
+    "imageCredit": "卡面图来自官网",
+    "notFound": "没有这张卡"
   },
   "settings": {
     "title": "设置",
     "theme": "外观",
     "themeSystem": "跟随系统",
     "themeLight": "浅色",
-    "themeDark": "深色"
+    "themeDark": "深色",
+    "signOut": "退出登录"
+  },
+  "login": {
+    "title": "登录",
+    "intro": "只有登记过的邮箱能使用这个网站。",
+    "google": "用 Google 登录",
+    "denied": "已取消登录。",
+    "not_allowed": "这个邮箱没有登记，请换一个账号。",
+    "failed": "登录没有成功，请再试一次。"
   },
   "push": {
     "title": "通知",
@@ -65,7 +111,8 @@
     "disable": "关闭通知",
     "failed": "没有成功，请稍后再试。",
     "testTitle": "测试通知",
-    "testBody": "这台设备能收到通知。"
+    "testBody": "这台设备能收到通知。",
+    "sending": "发送中"
   },
   "status": {
     "title": "系统状态",
@@ -102,7 +149,8 @@
     "retry": "再试一次",
     "requestId": "请求编号：{id}",
     "pageNotFound": "没有这个页面",
-    "backHome": "回到首页"
+    "backHome": "回到首页",
+    "unauthorized": "需要登录。"
   },
   "loading": "加载中"
 }

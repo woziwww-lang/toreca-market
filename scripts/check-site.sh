@@ -1,29 +1,20 @@
 #!/usr/bin/env bash
 # 网站检查，由 worker.yml 每轮结束时跑。
-#   1. 不带凭证请求首页，必须被 Vercel 的登录保护拦下（401，或跳到 vercel.com 登录）
-#   2. CHECK_HEALTH=1 时，带自动化绕过密钥请求 /api/health，必须 200
+#   1. 不登录请求数据接口，必须是 401。不是 401 就说明登录没配好，或者谁都能看
+#   2. /api/health 必须 200
 set -euo pipefail
 : "${SITE_URL:?}"
 
-read -r code location < <(curl -sS -m 20 --retry 2 -o /dev/null -w '%{http_code} %{redirect_url}\n' "$SITE_URL/")
+status() { curl -sS -m 20 --retry 2 -o /dev/null -w '%{http_code}' -H 'sec-fetch-site: same-origin' "$SITE_URL$1"; }
+
+code="$(status /api/v1/watches)"
 case "$code" in
-  401) echo "login protection: ok (401)" ;;
-  30[1278])
-    if [[ "$location" == https://vercel.com/* ]]; then
-      echo "login protection: ok (redirect to vercel.com)"
-    else
-      echo "::error::登录保护没有生效：首页不登录就能打开"
-      exit 1
-    fi
-    ;;
-  2*) echo "::error::登录保护没有生效：首页不登录就能打开"; exit 1 ;;
-  *) echo "::error::网站返回 $code"; exit 1 ;;
+  401) echo "login: ok (401)" ;;
+  2*) echo "::error::不登录就能读到数据"; exit 1 ;;
+  503) echo "::error::登录没配好（GOOGLE_CLIENT_ID 等 4 个变量），或数据库连不上"; exit 1 ;;
+  *) echo "::error::/api/v1/watches 返回 $code"; exit 1 ;;
 esac
 
-if [[ "${CHECK_HEALTH:-0}" == "1" ]]; then
-  : "${VERCEL_BYPASS:?}"
-  # 密钥走请求头，用 stdin 传给 curl，不出现在进程列表里
-  code="$(curl -sS -m 20 --retry 2 -o /dev/null -w '%{http_code}' -K - "$SITE_URL/api/health" <<< "header = \"x-vercel-protection-bypass: $VERCEL_BYPASS\"")"
-  [[ "$code" == "200" ]] || { echo "::error::/api/health 返回 $code"; exit 1; }
-  echo "health: ok"
-fi
+code="$(status /api/health)"
+[[ "$code" == "200" ]] || { echo "::error::/api/health 返回 $code"; exit 1; }
+echo "health: ok"

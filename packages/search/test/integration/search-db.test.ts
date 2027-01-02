@@ -49,7 +49,7 @@ test('卡号：完整卡号、4 位以上的部分卡号', { skip }, async () =>
 
 test('中文名、英文别名、日文名', { skip }, async () => {
   assert.deepEqual((await cardNos('冬桦')).sort(), ['LO-6467-K', 'LO-6468-K']);
-  assert.deepEqual(await cardNos('Shenron'), ['E-32']);
+  assert.deepEqual((await cardNos('Shenron')).sort(), ['E-32', 'E-99', 'E-99★']); // 按角色的英文名
   assert.deepEqual((await cardNos('神龍')).sort(), ['E-32', 'E-99', 'E-99★']);
   assert.deepEqual(await cardNos('存在しないカード'), []);
 });

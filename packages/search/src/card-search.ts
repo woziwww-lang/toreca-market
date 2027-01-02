@@ -63,6 +63,7 @@ export interface SkuStat {
 // 命中规则：卡号完全一致；含非 ASCII 的词（日文、中文）在卡名或别名里出现；
 // ASCII 词要和别名里的某个词完全一致（避免 "SP" 命中 "SSP"），4 个字符以上的 ASCII 词允许部分匹配
 // 卡号、卡名和别名（"6408"、"Scarlet"）。
+// 角色的原名、假名、译名也算：搜 Shenron 能找到这个角色的所有卡。
 // 稀有度（SP、KR……）只参与排序，不单独算命中。
 export const CARD_SQL = `
 with tokens as (select unnest($1::text[]) as t)
@@ -85,12 +86,16 @@ cross join lateral (
             where a.card_id = c.card_id
               and (upper(t) = any (regexp_split_to_array(upper(a.alias), '\\s+'))
                    or (length(t) >= 4 and strpos(upper(a.alias), upper(t)) > 0))))
+      or ((t ~ '[^\\x01-\\x7f]' or length(t) >= 4) and exists (
+            select 1 from card_character cc join character ch using (character_id)
+            where cc.card_id = c.card_id
+              and strpos(upper(concat_ws(' ', ch.name_ja, ch.kana, ch.name_zh, ch.name_en)), upper(t)) > 0))
     as hit
 ) h
 group by c.card_id
 having count(*) filter (where hit) > 0
 order by name_hits desc, rarity_hits desc, c.card_no, c.variant nulls first
-limit 5`;
+limit 24`;
 
 export const SKU_SQL = `
 select s.sku_id, s.card_id, s.grader, s.grade,

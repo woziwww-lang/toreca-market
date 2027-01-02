@@ -3,7 +3,8 @@ export type Theme = (typeof THEMES)[number];
 export const THEME_KEY = 'theme';
 
 // 在 <head> 里同步执行。无痕模式等读不到存储时就跟随系统。
-export const THEME_SCRIPT = `try{var t=localStorage.getItem('${THEME_KEY}');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
+// 后半句：iPhone 的 Safari 要有触摸监听，按下的样式（:active）才会立刻出现。
+export const THEME_SCRIPT = `document.addEventListener('touchstart',function(){},{passive:true});try{var t=localStorage.getItem('${THEME_KEY}');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
 
 export function readTheme(): Theme {
   try {

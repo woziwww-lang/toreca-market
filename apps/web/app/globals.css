@@ -1,110 +1,151 @@
 @import "tailwindcss";
 
-/* 卡店展示柜与评级标签：亚克力底、卡套白、柜体藏青、值札黄 */
+/* 底子素净，颜色交给卡面。每种颜色只管一件事：
+   act 动作（按钮、焦点），ink 实底 = 选中，tag 黄 = 成交价，其余都是灰。 */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 :root {
-  color-scheme: light;
-  --c-acrylic: #e9eef2;
-  --c-sleeve: #fbfcfd;
-  --c-ink: #1b2230;
-  --c-quiet: #55617a;
-  --c-line: #c5cfda;
-  --c-navy: #24408e;
-  --c-on-navy: #ffffff;
-  --c-tint: #dde5f6;
-  --c-sold: #c7352b;
-  --c-ok: #1f7a4d;
-  --c-warn: #8a5a00;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --c-acrylic: #151a23;
-  --c-sleeve: #1e2532;
-  --c-ink: #e6eaf0;
-  --c-quiet: #9da9bd;
-  --c-line: #37425a;
-  --c-navy: #9db2f5;
-  --c-on-navy: #151a23;
-  --c-tint: #2a3552;
-  --c-sold: #ff8a80;
-  --c-ok: #7fd1a6;
-  --c-warn: #f0c36a;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --c-acrylic: #151a23;
-    --c-sleeve: #1e2532;
-    --c-ink: #e6eaf0;
-    --c-quiet: #9da9bd;
-    --c-line: #37425a;
-    --c-navy: #9db2f5;
-    --c-on-navy: #151a23;
-    --c-tint: #2a3552;
-    --c-sold: #ff8a80;
-    --c-ok: #7fd1a6;
-    --c-warn: #f0c36a;
-  }
+  --c-ground: light-dark(#ffffff, #121017);
+  --c-panel: light-dark(#f3f1f6, #1f1b27);
+  --c-press: light-dark(#cfc8d9, #4a4357);
+  --c-ink: light-dark(#17141d, #f3f0f7);
+  --c-on-ink: light-dark(#ffffff, #17141d);
+  --c-quiet: light-dark(#5d5769, #b3abc0);
+  --c-line: light-dark(#dedae5, #37313f);
+  --c-edge: light-dark(#857d93, #8a8199);
+  --c-case: light-dark(#f3f1f6, #262130);
+  --c-case-edge: light-dark(#a9a1b6, #6a6080);
+  --c-act: light-dark(#d6195b, #ff5f8f);
+  --c-act-hover: light-dark(#bd124e, #ff7ba3);
+  --c-act-press: light-dark(#97093b, #e04a7a);
+  --c-act-edge: light-dark(#8a0b38, #a82a55);
+  --c-on-act: light-dark(#ffffff, #2b0514);
+  --c-ok: light-dark(#16794a, #6ad29c);
+  --c-warn: light-dark(#8a5a00, #f0c36a);
+  --c-bad: light-dark(#b3261e, #ff8f85);
 }
 
 @theme inline {
-  --color-acrylic: var(--c-acrylic);
-  --color-sleeve: var(--c-sleeve);
+  --color-ground: var(--c-ground);
+  --color-panel: var(--c-panel);
+  --color-press: var(--c-press);
   --color-ink: var(--c-ink);
+  --color-on-ink: var(--c-on-ink);
   --color-quiet: var(--c-quiet);
   --color-line: var(--c-line);
-  --color-navy: var(--c-navy);
-  --color-on-navy: var(--c-on-navy);
-  --color-tint: var(--c-tint);
-  --color-sold: var(--c-sold);
+  --color-edge: var(--c-edge);
+  --color-case: var(--c-case);
+  --color-act: var(--c-act);
+  --color-on-act: var(--c-on-act);
   --color-ok: var(--c-ok);
   --color-warn: var(--c-warn);
-  /* 值札：深浅色都用同一张黄纸黑字 */
-  --color-tag: #ffd84d;
-  --color-on-tag: #1b2230;
+  --color-bad: var(--c-bad);
+  /* 值札：深浅色都用同一张黄纸黑字，只写成交价 */
+  --color-tag: #ffe14d;
+  --color-on-tag: #17141d;
   --font-num: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   html {
-    background: var(--c-acrylic);
+    background: var(--c-ground);
     color: var(--c-ink);
     -webkit-text-size-adjust: 100%;
+    /* 固定在顶上的搜索框不要盖住键盘焦点 */
+    scroll-padding: 6rem 0 7rem;
   }
-  body {
-    min-height: 100dvh;
-    font-family: system-ui, -apple-system, sans-serif;
-    font-size: 15px;
-    line-height: 1.65;
-  }
-  html:lang(ja) body { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif; }
-  html:lang(zh-Hans) body { font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
-  /* 卡名永远是日文字形，不管界面是哪种语言 */
-  [lang="ja"] { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif; }
-  :lang(en) { line-height: 1.55; }
-  h1, h2, h3 { text-wrap: balance; line-height: 1.35; }
+  body { min-height: 100dvh; font-size: 15px; line-height: 1.6; }
+  :root { --font-body: system-ui, -apple-system, sans-serif; }
+  :root:lang(zh-Hans) { --font-body: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; }
+  /* 卡名永远用日文字形，不管界面是哪种语言 */
+  :lang(ja) { --font-body: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif; }
+  body, [lang="ja"] { font-family: var(--font-body); }
+  h1, h2, h3 { text-wrap: balance; line-height: 1.3; }
   p { text-wrap: pretty; }
-  button, a, input, [role="radio"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-  :focus-visible { outline: 2px solid var(--c-navy); outline-offset: 2px; }
+  button, a, input, label { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button, [role="button"], label:has(input) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--c-act); outline-offset: 2px; }
 }
 
 @layer components {
-  /* 卡号、分数、价格：窄体数字，像标签上的印刷字 */
-  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  /* 标题字体只含 lib/title-keys.json 里那些句子的字，别的文字不要用这个类 */
+  .title { font-family: var(--font-title), var(--font-body); font-weight: 400; line-height: 1.2; }
+  /* 卡号、等级、价格：窄体数字，像标签上的印刷字 */
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
-  /* 标签：顶上一条藏青，下面是卡套白。全站只有它是直角，和其他圆角元素分开 */
-  .slab-label { background: var(--c-sleeve); border: 1px solid var(--c-line); border-top: 6px solid var(--c-navy); }
+  /* 能按的东西都有一条 3px 厚边，按下时整块沉下去。按下立刻生效，松开 120 毫秒回来。 */
+  .key {
+    --edge: var(--c-case-edge);
+    box-shadow: 0 3px 0 var(--edge);
+    transition: transform 0.12s, box-shadow 0.12s, background-color 0.12s;
+  }
+  .key:active:not(:disabled, [aria-disabled="true"]), .tile:active .key { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); transition-duration: 0s; }
 
-  /* 镭射条：只用在「你搜的那个等级」下面。默认静止，鼠标悬停才流动 */
-  .hologram {
-    height: 5px;
-    background: linear-gradient(90deg, #8fd8f5, #b9a7f7, #f5a9cf, #ffd98a, #9fe3b4, #8fd8f5);
-    background-size: 200% 100%;
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 45px; margin-bottom: 3px; padding: 0 1.25rem; border-radius: 9px; font-weight: 700; line-height: 1.25; text-align: center; }
+  .btn-primary { --edge: var(--c-act-edge); background: var(--c-act); color: var(--c-on-act); }
+  .btn-primary:active { background: var(--c-act-press); }
+  .btn-plain { --edge: var(--c-ink); border: 1.5px solid var(--c-ink); background: var(--c-ground); color: var(--c-ink); }
+  .btn-plain:active { background: var(--c-press); }
+  .btn-on { --edge: var(--c-case-edge); border: 1.5px solid var(--c-ink); background: var(--c-ink); color: var(--c-on-ink); }
+  .btn-on:active { opacity: 0.8; }
+  .btn-done { --edge: transparent; background: var(--c-ok); color: var(--c-ground); }
+  .btn:disabled { border: 1.5px dashed var(--c-edge); background: var(--c-panel); color: var(--c-quiet); box-shadow: none; cursor: not-allowed; }
+
+  /* 二选一、三选一：选中是墨色实底反白粗字，和没选中的差 3 倍以上 */
+  .seg { display: flex; padding: 2px; border: 1.5px solid var(--c-edge); border-radius: 10px; background: var(--c-ground); }
+  .seg > * { display: grid; flex: 1; place-items: center; min-width: 44px; min-height: 44px; padding: 0 0.75rem; border-radius: 7px; white-space: nowrap; transition: background-color 0.12s, transform 0.12s; }
+  .seg > :active { background: var(--c-press); transform: scale(0.96); transition-duration: 0s; }
+  .seg > :is([aria-current], :has(:checked)) { background: var(--c-ink); color: var(--c-on-ink); font-weight: 700; }
+
+  .chip { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 44px; padding: 0 1rem; border: 1.5px solid var(--c-edge); border-radius: 22px; background: var(--c-ground); white-space: nowrap; transition: background-color 0.12s, transform 0.12s; }
+  .chip:active { background: var(--c-press); transform: scale(0.96); transition-duration: 0s; }
+  .chip:has(:checked) { border-color: var(--c-ink); background: var(--c-ink); color: var(--c-on-ink); font-weight: 700; }
+
+  .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; transition: background-color 0.12s; }
+  .icon-btn:active { background: var(--c-press); transition-duration: 0s; }
+
+  .row-link { display: flex; align-items: center; gap: 0.75rem; min-height: 48px; transition: background-color 0.12s; }
+  .row-link:active { background: var(--c-press); transition-duration: 0s; }
+
+  :is(.seg > *, .chip, .btn):has(:focus-visible) { outline: 3px solid var(--c-act); outline-offset: 2px; }
+
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled, :active) { background: var(--c-act-hover); }
+    :is(.btn-plain, .chip, .icon-btn, .row-link):hover:not(:disabled, :active, :has(:checked)) { background: var(--c-panel); }
+    .seg > :hover:not(:active, [aria-current], :has(:checked)) { background: var(--c-panel); }
+    .tile:hover .key { --edge: var(--c-ink); border-color: var(--c-ink); }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .slab-label:hover .hologram { animation: shimmer 2.4s linear infinite; }
-    .skeleton { animation: breathe 1.6s ease-in-out infinite; }
+
+  /* 评级卡壳：上沿一行等级，下面是卡面 */
+  .case { border: 1px solid var(--c-case-edge); border-radius: 10px; background: var(--c-case); padding: 0 6px 6px; }
+  .case[data-current="true"] { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+  .face { position: relative; overflow: hidden; aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; background: var(--c-line); }
+
+  .spinner { width: 16px; height: 16px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .skeleton { border-radius: 4px; background: var(--c-line); animation: breathe 1.6s ease-in-out infinite; }
+
+  /* 单卡页的大卡：手指左右拖动时转一点角度，有一道反光跟着走 */
+  .tilt { transform: perspective(900px) rotateX(calc(var(--ry, 0) * -5deg)) rotateY(calc(var(--rx, 0) * 12deg)); transition: transform 0.35s ease-out; touch-action: pan-y; }
+  .tilt[data-held="true"] { transition: none; }
+  .tilt .glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%) calc(50% - var(--rx, 0) * 60%) 0 / 300% 100%; }
+  .tilt[data-held="true"] .glare { opacity: 1; }
+  .tilt[data-shine="true"] .glare { background: linear-gradient(105deg, transparent 22%, rgb(255 120 180 / 0.45) 36%, rgb(255 230 120 / 0.5) 44%, rgb(140 255 210 / 0.5) 52%, rgb(130 190 255 / 0.45) 60%, transparent 76%) calc(50% - var(--rx, 0) * 60%) 0 / 300% 100%; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .key:active, .tile:active .key { transform: none !important; }
+    .seg > :active, .chip:active { transform: none; }
+    .tilt { transform: none; }
+    .spinner, .skeleton { animation-duration: 3s; }
   }
-  .skeleton { background: var(--c-line); opacity: 0.45; border-radius: 4px; }
 }
-@keyframes shimmer { to { background-position: -200% 0; } }
-@keyframes breathe { 50% { opacity: 0.25; } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes breathe { 50% { opacity: 0.45; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+
+/* 点卡进单卡页时，卡从列表的位置放大到大卡的位置。其他内容直接切换 */
+::view-transition-group(*) { animation-duration: 0.22s; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

@@ -1,16 +1,30 @@
-import type { ButtonHTMLAttributes } from 'react';
+'use client';
 
-const STYLE = {
-  primary: 'bg-navy text-on-navy font-semibold hover:opacity-90',
-  outline: 'border border-navy text-navy font-semibold hover:bg-tint',
-} as const;
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { CheckIcon } from './icons.tsx';
 
-export function Button({ variant = 'primary', className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof STYLE }) {
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'plain' | 'on';
+  // busy：转圈，不能再点，但不变灰；done：打勾，由调用方 1.5 秒后改回 idle
+  state?: 'idle' | 'busy' | 'done';
+  children: ReactNode;
+};
+
+const VARIANT = { primary: 'btn-primary', plain: 'btn-plain', on: 'btn-on' } as const;
+
+export function Button({ variant = 'primary', state = 'idle', className = '', onClick, children, ...rest }: Props) {
+  const busy = state === 'busy';
   return (
     <button
       type="button"
-      className={`min-h-11 rounded-lg px-5 disabled:cursor-not-allowed disabled:opacity-50 ${STYLE[variant]} ${className}`}
+      aria-disabled={busy || undefined}
+      className={`btn key ${state === 'done' ? 'btn-done' : VARIANT[variant]} ${className}`}
+      onClick={busy ? (e) => e.preventDefault() : onClick}
       {...rest}
-    />
+    >
+      {busy && <span className="spinner" aria-hidden />}
+      {state === 'done' && <CheckIcon width="18" height="18" />}
+      {children}
+    </button>
   );
 }

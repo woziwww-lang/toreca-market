@@ -3,49 +3,95 @@
     "name": "トレカ検索",
     "description": "リセとフュージョンワールドの鑑定カードを、版を見分けて探す",
     "skip": "本文へ移動",
-    "settings": "設定",
+    "nav": "メインメニュー",
     "home": "ホーム",
-    "language": "言語"
+    "search": "検索",
+    "settings": "設定",
+    "language": "表示言語",
+    "back": "戻る"
   },
   "search": {
-    "title": "どのカードを探しますか",
+    "title": "検索",
     "label": "カード名・カード番号",
-    "placeholder": "例：斑鳩 SP PSA10",
+    "placeholder": "カード名、番号、キャラ",
     "submit": "検索",
-    "examples": "検索例",
-    "resultTitle": "「{query}」の候補",
-    "resultCount": "{count, plural, =0 {見つかりませんでした} other {#件の候補}}",
-    "chooseVersion": "同じカードでも版ごとに価格が違います。",
-    "emptyHint": "カード番号（LO-6408 など）かキャラクター名で試してください。登録済みのカードは現在11枚です。",
-    "tooShort": "2文字以上で入力してください。",
-    "platformSoon": "フリマ・オークションの検索結果は次の段階で表示します。",
-    "wanted": "検索した等級"
+    "clear": "入力を消す",
+    "recent": "最近の検索",
+    "removeRecent": "「{query}」を履歴から消す",
+    "clearRecent": "すべて消す",
+    "byCharacter": "キャラから探す",
+    "cards": "{count}枚",
+    "resultCount": "{count, plural, =0 {見つかりませんでした} other {#枚見つかりました}}",
+    "chooseVersion": "版によって価格が違います。番号と版を確かめてください。",
+    "emptyTitle": "「{query}」は見つかりませんでした",
+    "emptyHint": "カード番号（例：LO-6408）かキャラ名で試すか、そのままの言葉で各サイトを探せます。",
+    "tooShort": "2文字以上で入力してください。"
   },
   "watch": {
-    "title": "ウォッチ中のカード",
+    "title": "ウォッチ中",
     "count": "{count}枚",
-    "empty": "ウォッチ中のカードはまだありません。",
-    "noSales": "成約なし（0件）",
-    "median": "成約の中央値（90日）",
-    "sales": "{count}件の成約",
-    "target": "目標価格"
+    "emptyTitle": "ウォッチ中のカードはありません",
+    "emptyHint": "カードを検索して「ウォッチ」を押すと、ここに並びます。",
+    "noSales": "成約データはまだありません",
+    "add": "{grade}をウォッチ",
+    "on": "ウォッチ中",
+    "added": "ウォッチに追加しました",
+    "removed": "ウォッチを外しました",
+    "undo": "元に戻す",
+    "failed": "うまくいきませんでした。もう一度お試しください。"
+  },
+  "price": {
+    "median": "90日の中央値",
+    "sales": "{count}件",
+    "few": "成約{count}件。少なすぎるため中央値は出しません",
+    "none": "成約データはまだありません"
   },
   "card": {
     "raw": "未鑑定",
-    "unverified": "公式情報と未照合",
+    "condition": "状態{condition}",
+    "NORMAL": "通常版",
+    "PARALLEL": "パラレル ★",
     "FOIL_STAMPED": "箔押しサイン",
     "AUTOGRAPH": "直筆サイン",
-    "PARALLEL": "パラレル",
     "FOIL": "箔押し",
     "TOP_PRIZE": "上位賞",
-    "TWO_LOSS_AWARD": "2敗賞"
+    "TWO_LOSS_AWARD": "2敗賞",
+    "SET": "セット収録",
+    "versions": "同じキャラのカード",
+    "grades": "グレード",
+    "current": "表示中",
+    "watched": "ウォッチ中",
+    "product": "収録",
+    "find": "各サイトで探す",
+    "keyword": "検索ワード",
+    "byName": "名前で",
+    "byNumber": "番号で",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "onSale": "販売中",
+    "sold": "成約",
+    "mercari": "メルカリで探す",
+    "opens": "新しい画面で開きます",
+    "noImage": "公式サイトに画像がありません",
+    "imageFailed": "画像を読み込めませんでした",
+    "imageCredit": "カード画像：公式サイト",
+    "notFound": "このカードはありません"
   },
   "settings": {
     "title": "設定",
     "theme": "表示",
     "themeSystem": "端末に合わせる",
     "themeLight": "ライト",
-    "themeDark": "ダーク"
+    "themeDark": "ダーク",
+    "signOut": "ログアウト"
+  },
+  "login": {
+    "title": "ログイン",
+    "intro": "このサイトは登録したメールアドレスだけが使えます。",
+    "google": "Googleでログイン",
+    "denied": "ログインを取り消しました。",
+    "not_allowed": "このメールアドレスは登録されていません。別のアカウントでお試しください。",
+    "failed": "ログインできませんでした。もう一度お試しください。"
   },
   "push": {
     "title": "通知",
@@ -65,7 +111,8 @@
     "disable": "通知をオフにする",
     "failed": "うまくいきませんでした。時間をおいてもう一度お試しください。",
     "testTitle": "テスト通知",
-    "testBody": "この端末で通知を受け取れます。"
+    "testBody": "この端末で通知を受け取れます。",
+    "sending": "送信中"
   },
   "status": {
     "title": "システムの状態",
@@ -102,7 +149,8 @@
     "retry": "もう一度試す",
     "requestId": "問い合わせ番号：{id}",
     "pageNotFound": "このページはありません",
-    "backHome": "ホームへ戻る"
+    "backHome": "ホームへ戻る",
+    "unauthorized": "ログインが必要です。"
   },
   "loading": "読み込み中"
 }

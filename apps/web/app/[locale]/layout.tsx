@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { Header } from '@/components/header.tsx';
+import { ToastProvider } from '@/components/toast.tsx';
 import { HTML_LANG } from '@/i18n/locales.ts';
 import { routing } from '@/i18n/routing.ts';
 import { THEME_SCRIPT } from '@/lib/theme.ts';
@@ -17,6 +17,11 @@ const barlow = localFont({
   variable: '--font-barlow',
   display: 'swap',
 });
+
+// 标题字体：只含标题用到的字，每个 12 KB。不预加载，浏览器只会取当前语言的那一个
+const titleJa = localFont({ src: '../fonts/title-ja.woff2', variable: '--font-title', display: 'swap', preload: false });
+const titleZh = localFont({ src: '../fonts/title-zh.woff2', variable: '--font-title', display: 'swap', preload: false });
+const TITLE_FONT = { ja: titleJa, en: titleJa, zh: titleZh };
 
 export const dynamicParams = false;
 
@@ -44,8 +49,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#e9eef2' },
-    { media: '(prefers-color-scheme: dark)', color: '#151a23' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#121017' },
   ],
 };
 
@@ -56,22 +61,19 @@ export default async function LocaleLayout({ children, params }: Props) {
   const t = await getTranslations('app');
 
   return (
-    <html lang={HTML_LANG[locale]} className={barlow.variable} suppressHydrationWarning>
+    <html lang={HTML_LANG[locale]} className={`${barlow.variable} ${TITLE_FONT[locale].variable}`} suppressHydrationWarning>
       <head>
         {/* 首次绘制之前就定好深浅色，避免闪一下 */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* 浏览器默认不带登录信息去取这个文件，会被登录保护拦下，所以要写明带上 */}
         <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
       </head>
-      <body className="pb-[env(safe-area-inset-bottom)]">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:bg-sleeve focus:p-3">
+      <body>
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-ground focus:p-4">
           {t('skip')}
         </a>
         <NextIntlClientProvider>
-          <Header />
-          <main id="main" className="mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
-            {children}
-          </main>
+          <ToastProvider>{children}</ToastProvider>
         </NextIntlClientProvider>
       </body>
     </html>

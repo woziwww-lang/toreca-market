@@ -1,51 +1,97 @@
 {
   "app": {
     "name": "Card Search",
-    "description": "Find graded Lycee and Fusion World cards, version by version",
+    "description": "Find graded Lycee and Fusion World cards, version first",
     "skip": "Skip to content",
-    "settings": "Settings",
+    "nav": "Main menu",
     "home": "Home",
-    "language": "Language"
+    "search": "Search",
+    "settings": "Settings",
+    "language": "Language",
+    "back": "Back"
   },
   "search": {
-    "title": "Which card are you after?",
+    "title": "Search",
     "label": "Card name or number",
-    "placeholder": "e.g. 斑鳩 SP PSA10",
+    "placeholder": "Name, number, character",
     "submit": "Search",
-    "examples": "Try",
-    "resultTitle": "Matches for “{query}”",
-    "resultCount": "{count, plural, =0 {No matches} one {# match} other {# matches}}",
-    "chooseVersion": "Versions of the same card sell at different prices.",
-    "emptyHint": "Try a card number (such as LO-6408) or a character name. The catalog has 11 cards so far.",
-    "tooShort": "Enter at least 2 characters.",
-    "platformSoon": "Marketplace results arrive in the next stage.",
-    "wanted": "Grade you searched"
+    "clear": "Clear",
+    "recent": "Recent searches",
+    "removeRecent": "Remove “{query}” from history",
+    "clearRecent": "Clear all",
+    "byCharacter": "Browse by character",
+    "cards": "{count, plural, one {# card} other {# cards}}",
+    "resultCount": "{count, plural, =0 {No cards found} one {# card found} other {# cards found}}",
+    "chooseVersion": "Each version has its own price. Check the number and version first.",
+    "emptyTitle": "Nothing found for “{query}”",
+    "emptyHint": "Try a card number such as LO-6408, a character name, or search the marketplaces with the same words.",
+    "tooShort": "Enter at least 2 characters."
   },
   "watch": {
-    "title": "Cards you watch",
+    "title": "Watching",
     "count": "{count, plural, one {# card} other {# cards}}",
-    "empty": "You are not watching any cards yet.",
-    "noSales": "No sales yet (0)",
-    "median": "Median sale (90 days)",
+    "emptyTitle": "You are not watching any cards",
+    "emptyHint": "Search for a card and press Watch. It will show up here.",
+    "noSales": "no sales recorded yet",
+    "add": "Watch {grade}",
+    "on": "Watching",
+    "added": "Added to your watch list",
+    "removed": "Removed from your watch list",
+    "undo": "Undo",
+    "failed": "That did not work. Please try again."
+  },
+  "price": {
+    "median": "90-day median",
     "sales": "{count, plural, one {# sale} other {# sales}}",
-    "target": "Target price"
+    "few": "{count, plural, one {# sale} other {# sales}}, too few for a median",
+    "none": "No sales recorded yet"
   },
   "card": {
-    "raw": "Raw",
-    "unverified": "Not checked against official data",
+    "raw": "Ungraded",
+    "condition": "Condition {condition}",
+    "NORMAL": "Standard",
+    "PARALLEL": "Parallel ★",
     "FOIL_STAMPED": "Foil-stamped signature",
-    "AUTOGRAPH": "Autograph",
-    "PARALLEL": "Parallel",
+    "AUTOGRAPH": "Hand-signed",
     "FOIL": "Foil",
     "TOP_PRIZE": "Top prize",
-    "TWO_LOSS_AWARD": "Two-loss award"
+    "TWO_LOSS_AWARD": "Two-loss award",
+    "SET": "From a set",
+    "versions": "Same character",
+    "grades": "Grade",
+    "current": "Viewing",
+    "watched": "Watching",
+    "product": "From",
+    "find": "Find it for sale",
+    "keyword": "Search words",
+    "byName": "By name",
+    "byNumber": "By number",
+    "copy": "Copy",
+    "copied": "Copied",
+    "onSale": "For sale",
+    "sold": "Sold",
+    "mercari": "Search Mercari",
+    "opens": "Opens in a new page",
+    "noImage": "The official site has no image of this card",
+    "imageFailed": "The image did not load",
+    "imageCredit": "Card image: official site",
+    "notFound": "There is no such card"
   },
   "settings": {
     "title": "Settings",
     "theme": "Appearance",
     "themeSystem": "Match device",
     "themeLight": "Light",
-    "themeDark": "Dark"
+    "themeDark": "Dark",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "intro": "Only registered email addresses can use this site.",
+    "google": "Sign in with Google",
+    "denied": "Sign-in was cancelled.",
+    "not_allowed": "That address is not registered. Try another account.",
+    "failed": "Sign-in did not work. Please try again."
   },
   "push": {
     "title": "Notifications",
@@ -65,7 +111,8 @@
     "disable": "Turn off notifications",
     "failed": "That did not work. Please try again later.",
     "testTitle": "Test notification",
-    "testBody": "This device can receive notifications."
+    "testBody": "This device can receive notifications.",
+    "sending": "Sending"
   },
   "status": {
     "title": "System status",
@@ -102,7 +149,8 @@
     "retry": "Try again",
     "requestId": "Request ID: {id}",
     "pageNotFound": "This page does not exist",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "unauthorized": "Please sign in."
   },
   "loading": "Loading"
 }

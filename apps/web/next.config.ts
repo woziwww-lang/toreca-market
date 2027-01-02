@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+import { IMAGE_ORIGINS } from '../../packages/search/src/images.ts';
 import { LOCALE_COOKIE } from './i18n/locales.ts';
 
 const dev = process.env.NODE_ENV === 'development';
@@ -11,7 +12,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  `img-src 'self' data: ${IMAGE_ORIGINS.join(' ')}`, // 卡面图直接从官网取
   "font-src 'self'",
   `connect-src 'self'${dev ? ' ws:' : ''}`,
   "manifest-src 'self'",

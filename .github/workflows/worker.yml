@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 10
     env:
       HAS_DB: ${{ secrets.DATABASE_URL != '' }}
-      HAS_BYPASS: ${{ secrets.VERCEL_BYPASS != '' }}
       HAS_HEALTHCHECKS: ${{ secrets.HEALTHCHECKS_URL != '' }}
     steps:
       - if: env.HAS_DB != 'true'
@@ -62,14 +61,11 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PSA_API_TOKEN: ${{ secrets.PSA_API_TOKEN }}
         run: node apps/worker/src/main.ts --once
-      # 顺便看一眼网站：登录保护还在不在、程序还活不活。单独定时检查会把休眠的数据库一直叫醒，所以跟着 worker 做。
-      # 填了绕过密钥，说明登录保护已经打开，才开始检查
-      - if: env.HAS_DB == 'true' && env.HAS_BYPASS == 'true'
+      # 顺便看一眼网站：不登录能不能读到数据、程序还活不活。单独定时检查会把休眠的数据库一直叫醒，所以跟着 worker 做
+      - if: env.HAS_DB == 'true'
         name: check site
         env:
           SITE_URL: https://toreca-search.vercel.app
-          VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
-          CHECK_HEALTH: "0" # 新页面上线（关卡 C）后改成 1
         run: bash scripts/check-site.sh
       # 报到：太久没收到，Healthchecks.io 会发邮件。网址等于密码，不打印
       - if: always() && env.HAS_DB == 'true' && env.HAS_HEALTHCHECKS == 'true'

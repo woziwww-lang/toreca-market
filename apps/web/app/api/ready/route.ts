@@ -1,4 +1,5 @@
 import { getReadiness, vapidStatus } from '@toreca/search';
+import { readAccess } from '@/lib/server/auth.ts';
 import { route } from '@/lib/server/http.ts';
 import { appVersion } from '@/lib/server/version.ts';
 
@@ -11,5 +12,6 @@ export const GET = route(async (_request, ctx) => ({
     push: vapidStatus(process.env),
   })),
   version: appVersion(),
+  canSignOut: readAccess(process.env).mode === 'google',
   preview: process.env['VERCEL_ENV'] !== 'production',
 }));

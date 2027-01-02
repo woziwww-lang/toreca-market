@@ -3,6 +3,7 @@
 export type ApiErrorCode =
   | 'invalid_input'
   | 'not_found'
+  | 'unauthorized'
   | 'forbidden'
   | 'not_configured'
   | 'quota_exhausted'
@@ -10,7 +11,7 @@ export type ApiErrorCode =
   | 'internal'
   | 'offline';
 
-const CODES: readonly string[] = ['invalid_input', 'not_found', 'forbidden', 'not_configured', 'quota_exhausted', 'unavailable'];
+const CODES: readonly string[] = ['invalid_input', 'not_found', 'unauthorized', 'forbidden', 'not_configured', 'quota_exhausted', 'unavailable'];
 
 export class ApiError extends Error {
   readonly code: ApiErrorCode;
@@ -46,6 +47,7 @@ export async function api<T>(path: string, init: { method?: 'GET' | 'POST' | 'DE
   const body = (await res.json().catch(() => null)) as { code?: string; requestId?: string } | null;
   if (res.ok) return body as T;
   const code = body?.code && CODES.includes(body.code) ? (body.code as ApiErrorCode) : 'internal';
+  if (code === 'unauthorized') goToLogin();
   throw new ApiError(code, body?.requestId);
 }
 
@@ -53,6 +55,13 @@ export async function api<T>(path: string, init: { method?: 'GET' | 'POST' | 'DE
 export function loginExpired(res: Response): boolean {
   if (res.type === 'opaqueredirect') return true;
   return res.status === 401 && !res.headers.get('content-type')?.includes('application/problem+json');
+}
+
+// 我们自己的登录过期：去登录页，登录完回到现在这一页
+function goToLogin(): void {
+  const { pathname, search } = window.location;
+  const locale = pathname.split('/')[1] ?? '';
+  if (!pathname.startsWith(`/${locale}/login`)) window.location.assign(`/${locale}/login?next=${encodeURIComponent(pathname + search)}`);
 }
 
 // 整页刷新会被带去登录。30 秒内只刷新一次，免得登录不成功时不停刷新

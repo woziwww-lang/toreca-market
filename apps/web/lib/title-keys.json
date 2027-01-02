@@ -1,0 +1,20 @@
+[
+  "app.name",
+  "search.recent",
+  "search.byCharacter",
+  "search.title",
+  "watch.title",
+  "watch.emptyTitle",
+  "settings.title",
+  "login.title",
+  "card.notFound",
+  "error.pageNotFound",
+  "error.title",
+  "push.title",
+  "settings.theme",
+  "app.language",
+  "status.title",
+  "card.versions",
+  "card.find",
+  "card.grades"
+]

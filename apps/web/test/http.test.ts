@@ -1,10 +1,14 @@
 import { ServiceError } from '@toreca/search';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { isSameOrigin, readJson, redact, route } from '../lib/server/http.ts';
 
 const req = (headers: Record<string, string>, init: RequestInit = {}) => new Request('https://app.test/api/v1/x?q=secret-query', { ...init, headers });
 const SAME = { 'sec-fetch-site': 'same-origin' };
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.stubEnv('VERCEL_ENV', 'preview')); // 预览环境由 Vercel 把门，接口不查登录
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 test('来源：只认本站页面发出的请求', () => {
   expect(isSameOrigin(req(SAME))).toBe(true);
@@ -22,6 +26,15 @@ test('别的网站发来的请求 403，处理函数不会执行', async () => {
   expect(res.status).toBe(403);
   expect(res.headers.get('content-type')).toContain('application/problem+json');
   expect(handler).not.toHaveBeenCalled();
+});
+
+test('正式网站没配好登录：所有数据接口都拒绝，只有存活检查能访问', async () => {
+  vi.stubEnv('VERCEL_ENV', 'production');
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const handler = vi.fn(async () => ({}));
+  expect((await route(handler)(req(SAME))).status).toBe(503);
+  expect(handler).not.toHaveBeenCalled();
+  expect((await route(handler, { open: true })(req({}))).status).toBe(200);
 });
 
 test('正常返回：不允许公共缓存；没有内容时 204', async () => {
